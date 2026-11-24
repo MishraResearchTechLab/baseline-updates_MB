@@ -1,4 +1,4 @@
-# Python packages for app.py (the static file server used on Render).
+# Python packages for server/app.py (the static file server used on Render).
 # Flask routes requests, WhiteNoise serves files, gunicorn runs the app.
 # Nothing here is used by the dashboard build or by the MATLAB model.
 flask>=3.0,<4

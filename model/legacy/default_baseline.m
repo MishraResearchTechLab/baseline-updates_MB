@@ -12,7 +12,8 @@
 %    and 4.4). Updated_Baseline.m sends every source through soil first.
 %  - It has fewer manual switches (no wildlife_type, water-quality
 %    scenario, rainfall toggle or pond/well blend).
-%  - It writes only export/baseline.json (under pwd) and does not copy
+%  - It writes only export/baseline.json (under pwd, wherever MATLAB is
+%    started; paths were not updated when it moved to model/legacy/) and does not copy
 %    anything into dashboard/public/data/.
 %  Do not replace dashboard JSON with output from this script; the field
 %  set differs from what dashboard/src/types/index.ts expects.

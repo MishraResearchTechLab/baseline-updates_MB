@@ -1,7 +1,8 @@
 # Files left out of the Docker build context. The image only needs
-# dashboard/ (to build), app.py and requirements.txt. MATLAB scripts (*.m),
-# old JSON dumps (export, export (2)), the unused dashboard/Img copy and any
-# local node_modules/dist are skipped so the build is smaller and repeatable.
+# dashboard/ (to build) and server/ (app.py, requirements.txt). The MATLAB
+# model folder (model/, including its old JSON dumps), the docs, the unused
+# dashboard/Img copy and any local node_modules/dist are skipped so the build
+# is smaller and repeatable.
 .git
 .github
 **/node_modules
@@ -12,8 +13,9 @@
 **/.env
 **/.env.*
 dashboard/Img
-export
-export (2)
+model
+docs
+*.zip
 *.m
 *.mat
 *.asv

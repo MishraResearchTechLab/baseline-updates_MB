@@ -1,5 +1,5 @@
 /**
- * File names for the five sensitivity sweeps written by new_scenario/Scenario_Updated.m.
+ * File names for the five sensitivity sweeps written by model/Scenario_Updated.m.
  *
  * store/dataStore.ts loads each sweep from SENSITIVITY_CANONICAL_FILES in
  * public/data/ first. Only if that request fails does it try the
@@ -7,7 +7,7 @@
  * _pond_well_50pct suffix is what Scenario_Updated.m adds when use_pond_well_blend is
  * on. Both copies exist in the repo today and are byte-identical.
  *
- * Scenario_Updated.m writes into export/ under MATLAB's working directory and does not
+ * model/Scenario_Updated.m writes into model/export/ and does not
  * copy anything into the dashboard. Copy the files into public/data/ by hand.
  */
 import { withBase } from '@/lib/publicUrl';

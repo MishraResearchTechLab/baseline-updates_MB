@@ -5,13 +5,13 @@
  *
  * Where the plotted numbers come from (UGA FMRA Lab, generic E. coli QMRA for
  * Vidalia onion):
- *   Updated_Baseline.m (repo root) writes one single-scenario JSON per run. The
+ *   model/Updated_Baseline.m writes one single-scenario JSON per run. The
  *     dashboard loads those as baseline_fin.json and the S_* / baseline_* files
  *     listed in lib/scenarioFiles.ts.
- *   new_scenario/Scenario_Updated.m writes scenarios.json and the five sweep files:
+ *   model/Scenario_Updated.m writes scenarios.json and the five sweep files:
  *     intensity 20% to 200% of baseline in 10 levels, and prevalence (chance an
  *     event is contaminated) 0% to 100% in 6 levels.
- *   default_baseline.m is an older script whose output does not match the
+ *   model/legacy/default_baseline.m is an older script whose output does not match the
  *     current JSON shape.
  *
  * What these constants assume about the model: a 1-acre field in the southeastern

@@ -12,9 +12,9 @@ This is the handover document for the Vidalia onion *E. coli* QMRA dashboard. It
 ```
  MATLAB (desktop, offline)                    Git + GitHub                   Hosting
  ┌──────────────────────────┐   JSON files   ┌──────────────────┐  push to   ┌────────────────────────────┐
- │ Updated_Baseline.m       │──────────────► │ dashboard/public/│  main      │ GitHub Actions → GitHub    │
+ │ model/Updated_Baseline.m │──────────────► │ dashboard/public/│  main      │ GitHub Actions → GitHub    │
  │   one farm setting/run   │  (copied by    │   data/*.json    │──────────► │ Pages (/baseline-updates/) │
- │ Scenario_Updated.m       │   script or    │                  │            ├────────────────────────────┤
+ │ model/Scenario_Updated.m │   script or    │                  │            ├────────────────────────────┤
  │   sweeps, 6 files        │   by hand)     │ React source     │──────────► │ Render: Docker → gunicorn  │
  └──────────────────────────┘                └──────────────────┘            │ + Flask + WhiteNoise (/)   │
                                                                              └─────────────┬──────────────┘
@@ -34,10 +34,10 @@ Three facts explain most of the design:
 
 | Task | Tool | Version in this repo | Where |
 | --- | --- | --- | --- |
-| Monte Carlo model | MATLAB | R2021a or newer required (see 3.1) | `Updated_Baseline.m`, `new_scenario/Scenario_Updated.m` |
+| Monte Carlo model | MATLAB | R2021a or newer required (see 3.1) | `model/Updated_Baseline.m`, `model/Scenario_Updated.m` |
 | Random draws and percentiles | MATLAB Statistics and Machine Learning Toolbox | any version matching MATLAB | `unidrnd`, `betarnd`, `makedist`, `random`, `prctile` |
-| Model output format | JSON via MATLAB `jsonencode` | | `export/`, `dashboard/public/data/` |
-| Model figures | MATLAB `exportgraphics` (PNG, 150 dpi) and `savefig` (FIG) | | `figures/png`, `figures/fig` |
+| Model output format | JSON via MATLAB `jsonencode` | | `model/export/`, `dashboard/public/data/` |
+| Model figures | MATLAB `exportgraphics` (PNG, 150 dpi) and `savefig` (FIG) | | `model/figures/png`, `model/figures/fig` |
 | JSON repair script | Node.js (ES module) | Node 20.11+ | `scripts/patch-median-onion-json.mjs` |
 | UI framework | React | 19.2.7 | `dashboard/src/` |
 | Language | TypeScript | 6.0.3 | `dashboard/src/`, `tsconfig.*.json` |
@@ -54,7 +54,7 @@ Three facts explain most of the design:
 | CI/CD for Pages | GitHub Actions | checkout@v4, setup-node@v4, upload-pages-artifact@v3, deploy-pages@v4 | `.github/workflows/deploy-pages.yml` |
 | Second host | Render (Docker web service, free plan) | | `render.yaml`, `Dockerfile` |
 | Container | Docker, two stages | node:20-bookworm-slim, python:3.12-slim-bookworm | `Dockerfile` |
-| Static file server | Flask + WhiteNoise under gunicorn | Flask 3.x, WhiteNoise 6.x, gunicorn 22 to 25 | `app.py`, `requirements.txt` |
+| Static file server | Flask + WhiteNoise under gunicorn | Flask 3.x, WhiteNoise 6.x, gunicorn 22 to 25 | `server/app.py`, `server/requirements.txt` |
 | Code assistants | Cursor agent (all 9 commits carry its co-author trailer); Claude Code wrote the docs and comments | | git history, `docs/` |
 
 Installed but never imported: `@radix-ui/react-select`, `@radix-ui/react-tabs`, `@radix-ui/react-tooltip` and `class-variance-authority`. They come from the starter template. You can remove them with `npm uninstall`; the bundle does not include them today because nothing imports them.
@@ -75,7 +75,7 @@ The scripts are plain top-to-bottom scripts, not functions. They start with `clc
 
 Each iteration draws a planting day in November or December and the length of each growth stage. It then steps through the year adding wildlife feces and irrigation water CFU to soil, decaying them, and transferring a fraction from soil to the onion surface from bulbing to harvest. At the end, arrays of iterations × days or iterations × plants are reduced to bands: min, 5th, 25th, 50th, 75th, 95th percentile and max.
 
-Helper functions live at the bottom of `Updated_Baseline.m` (line numbers shift as the file changes):
+Helper functions live at the bottom of `model/Updated_Baseline.m` (line numbers shift as the file changes):
 
 | Function | Purpose |
 | --- | --- |
@@ -103,7 +103,7 @@ The two soil-amendment files (`S_soil amendment_HTPP.json`, `S_soil amendment_PL
 
 Data is never sent over a network between components. The hand-off is a file on disk:
 
-1. MATLAB builds a struct (`baseline_data`) and writes it with `jsonencode` and `fprintf` to `export/<name>.json`.
+1. MATLAB builds a struct (`baseline_data`) and writes it with `jsonencode` and `fprintf` to `model/export/<name>.json`.
 2. `Updated_Baseline.m` copies that file to `dashboard/public/data/<name>.json`. `Scenario_Updated.m` does not copy; a person copies its six files.
 3. A person renames the file if the dashboard expects a different name (table in [DATA_FILES.md](DATA_FILES.md)).
 4. The file is committed and pushed. The build copies `public/` into the site as-is.
@@ -164,7 +164,7 @@ Vite 8, @vitejs/plugin-react 6 and Oxlint 1.73 require Node `^20.19.0 || >=22.12
 | --- | --- |
 | GitHub Actions | `lts/*` (the current LTS at build time) |
 | Dockerfile | `node:20-bookworm-slim` (latest 20.x). Node 20 reached end of life in April 2026; move to `node:22-bookworm-slim` or newer. |
-| `build.sh` | Installs Node 20 only when the current version is below 18. A machine with Node 18.x skips the install and then fails in Vite. Change the check to 20.19. |
+| `server/build.sh` | Installs Node 20 only when the current version is below 18. A machine with Node 18.x skips the install and then fails in Vite. Change the check to 20.19. |
 
 ### 6.2 GitHub Pages
 
@@ -172,9 +172,9 @@ Every push to `main` runs `.github/workflows/deploy-pages.yml`: `npm ci`, `npm r
 
 ### 6.3 Render
 
-`render.yaml` defines one free Docker web service. The Dockerfile builds the site in a Node stage, then copies `dashboard/dist` and `app.py` into a Python 3.12 image and runs `gunicorn app:app` with 2 workers on `$PORT` (10000). `app.py` serves real files through WhiteNoise and returns `index.html` for any other path. Render's free plan stops the service after a period with no traffic, so the first visit after a quiet spell is slow.
+`render.yaml` defines one free Docker web service. The Dockerfile builds the site in a Node stage, then copies `dashboard/dist` and `server/app.py` into a Python 3.12 image and runs `gunicorn --chdir server app:app` with 2 workers on `$PORT` (10000). `server/app.py` serves real files through WhiteNoise and returns `index.html` for any other path. Render's free plan stops the service after a period with no traffic, so the first visit after a quiet spell is slow.
 
-`Procfile`, `runtime.txt` and `build.sh` are the non-Docker path. They are not used while `render.yaml` says `runtime: docker`.
+`Procfile`, `runtime.txt` (both at the repo root, where hosts look for them) and `server/build.sh` are the non-Docker path. They are not used while `render.yaml` says `runtime: docker`.
 
 ### 6.4 Which host to use
 
@@ -191,11 +191,11 @@ The modelling side owns the MATLAB scripts and decides what each scenario means.
 - One branch, `main`. All 9 commits in the history went straight to `main`, with no pull requests, and every push deploys to Pages.
 - Commit messages are one sentence in the imperative with a closing period, for example "Fix Render deploy by building the Vite dashboard in Docker."
 - Commits were written with the Cursor agent and carry `Co-authored-by: Cursor <cursoragent@cursor.com>`.
-- Result JSON is committed with the code. Leftover dumps in `export/` and `export (2)/` are committed too, but nothing reads them.
+- Result JSON is committed with the code. Leftover dumps in `model/old_exports/` are committed too, but nothing reads them.
 
 ### 7.3 Updating results (the most common job)
 
-1. Run the MATLAB script from the repo root with one switch changed.
+1. Run `model/Updated_Baseline.m` with one switch changed.
 2. Rename the output if needed so it matches the name in [DATA_FILES.md](DATA_FILES.md).
 3. Start `npm run dev` in `dashboard/` and open the page and button that use the file. Compare the numbers with the MATLAB console summary.
 4. Commit the JSON with a message that says which scenario changed, and push. Pages redeploys in a few minutes.
@@ -211,7 +211,7 @@ The modelling side owns the MATLAB scripts and decides what each scenario means.
 
 ### 7.5 Adding or replacing a sweep
 
-Run `Scenario_Updated.m`, copy its six files into `dashboard/public/data/` without the `_pond_well_50pct` suffix, and refresh. A new kind of sweep also needs an entry in `src/lib/sensitivitySweeps.ts`, a loader slot in `src/store/dataStore.ts`, and file names in `src/lib/sensitivityFiles.ts`.
+Run `model/Scenario_Updated.m`, copy its six files from `model/export/` into `dashboard/public/data/` without the `_pond_well_50pct` suffix, and refresh. A new kind of sweep also needs an entry in `src/lib/sensitivitySweeps.ts`, a loader slot in `src/store/dataStore.ts`, and file names in `src/lib/sensitivityFiles.ts`.
 
 ### 7.6 Checks before you push
 
@@ -227,16 +227,15 @@ npm run dev     # open the pages your change touches
 | Issue | Where | Suggested action |
 | --- | --- | --- |
 | 75% and 25% irrigation buttons load each other's files; the file contents contradict the labels | `src/lib/scenarioFiles.ts` | Confirm the intended meaning with the modelling lead, then make labels and files agree |
-| `build.sh` and the README allowed Node 18; Vite 8 needs 20.19+ | `build.sh` | Raise the version check |
+| `server/build.sh` and the README allowed Node 18; Vite 8 needs 20.19+ | `server/build.sh` | Raise the version check |
 | Docker image uses Node 20, which is end of life | `Dockerfile` | Move to Node 22 or newer |
 | No automated tests | `dashboard/` | At minimum, a test that every name in `SCENARIO_JSON_FILES` exists in `public/data/` |
 | No runtime check of JSON shape | `src/store/dataStore.ts` | Validate required fields at load and show which file is wrong |
-| Soil-amendment results have no MATLAB switch | `Updated_Baseline.m` | Add the switch or document how those files were made |
-| Several dashboard file names are not produced by MATLAB's naming block | `Updated_Baseline.m` export section | Extend the naming block so outputs land under the dashboard names |
+| Soil-amendment results have no MATLAB switch | `model/Updated_Baseline.m` | Add the switch or document how those files were made |
+| Several dashboard file names are not produced by MATLAB's naming block | `model/Updated_Baseline.m` export section | Extend the naming block so outputs land under the dashboard names |
 | `scenarios.json` is fetched and never read | `src/store/dataStore.ts` | Use it or stop fetching it |
 | References page is empty | `src/pages/ReferencesPage.tsx` | Add the citation list |
 | Unused dependencies and components | `package.json`, `PercentileBandChart`, `Badge`, `ScenarioChartShell`, `AwaitingDataPage` | Remove or wire up |
-| `figures/` is not in `.gitignore` | `.gitignore` | Add it unless figures should be committed |
 | Every push to `main` deploys with no review step | GitHub settings | Consider branch protection and pull requests once more than one person commits |
 
 ## 9. Access checklist for a new owner

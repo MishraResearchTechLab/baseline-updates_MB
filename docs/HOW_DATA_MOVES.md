@@ -4,24 +4,24 @@ Nothing is posted to a model service. A number on the screen was written by MATL
 
 ## 1. MATLAB builds one scenario
 
-`Updated_Baseline.m` is the file that matches the dashboard's single-scenario JSON. Run it from the repository root.
+`model/Updated_Baseline.m` is the file that matches the dashboard's single-scenario JSON. It builds its output paths from its own location, so it can be run from any folder.
 
 Section 1 draws the crop calendar and reads the manual switches: volume factor, irrigation stop, curing days, soil-transfer start, water-quality scenario, intrusion interval, feces locations, wildlife type, rainfall CFU gain, and the pond/well blend. `iterations = 1000` and `rng(1)` fix the Monte Carlo size and the seed.
 
 Later sections accumulate wildlife feces and irrigation CFU in the soil, track daily soil CFU, attribute deer versus boar, transfer soil CFU onto the onion from bulbing to harvest, and reduce the arrays to percentile bands. The bands are min, 5th, 25th, 50th, 75th, 95th, and max. Daily bands have 365 values. Month arrays are July through June, twelve values. Harvest charts use January through May, which are positions 7 through 11 if you count from 1, and indices 6 through 10 in JavaScript.
 
-Section 9, despite the heading number, is the JSON export. It fills a struct (`baseline_data`) and writes it with `jsonencode(..., 'PrettyPrint', true)`. The file goes to `export/<name>.json`. The same bytes are copied to `dashboard/public/data/<name>.json`. The `<name>` rules are in [DATA_FILES.md](DATA_FILES.md). Several names the dashboard asks for (`baseline_fin.json`, `baseline_feces_9.json`, `baseline_wildlife_3.json`, `Wildlife_freq_7.json`, `S_irrigation_stop at 0 d.json`, `S_irrigation_stop at 10 d.json`, the two soil-amendment files) are not produced by that naming block. Those files in `public/data/` were placed there under the dashboard's names. Check `wildlifeType`, `harvestTiming`, `irrigationSchedule.volumeFactor`, `waterQuality.scenario`, `wildlifeIntrusion`, `rainfallRunoff`, and `pondWellBlend` inside the file if you need to know which switch was on.
+Section 9, despite the heading number, is the JSON export. It fills a struct (`baseline_data`) and writes it with `jsonencode(..., 'PrettyPrint', true)`. The file goes to `model/export/<name>.json`. The same bytes are copied to `dashboard/public/data/<name>.json`. The `<name>` rules are in [DATA_FILES.md](DATA_FILES.md). Several names the dashboard asks for (`baseline_fin.json`, `baseline_feces_9.json`, `baseline_wildlife_3.json`, `Wildlife_freq_7.json`, `S_irrigation_stop at 0 d.json`, `S_irrigation_stop at 10 d.json`, the two soil-amendment files) are not produced by that naming block. Those files in `public/data/` were placed there under the dashboard's names. Check `wildlifeType`, `harvestTiming`, `irrigationSchedule.volumeFactor`, `waterQuality.scenario`, `wildlifeIntrusion`, `rainfallRunoff`, and `pondWellBlend` inside the file if you need to know which switch was on.
 
-`default_baseline.m` is the previous script. Its Section 4 still has a direct irrigation-to-onion pathway. Do not replace `public/data` from that script if you want the current dashboard shape. `Updated_Baseline.m` keeps `irrigationDaily` in the JSON for the old shape and records that the live route is soil transfer only (`pathwayContribution.note`).
+`model/legacy/default_baseline.m` is the previous script. Its Section 4 still has a direct irrigation-to-onion pathway. Do not replace `public/data` from that script if you want the current dashboard shape. `Updated_Baseline.m` keeps `irrigationDaily` in the JSON for the old shape and records that the live route is soil transfer only (`pathwayContribution.note`).
 
 ## 2. MATLAB builds the sweeps
 
-`new_scenario/Scenario_Updated.m` repeats the field model, then:
+`model/Scenario_Updated.m` repeats the field model, then:
 
 - Section 12 builds the scenario block written to `scenarios.json` (irrigation only, wildlife only, both, and the deer/boar split).
 - Section 13 loops intensity from 20% to 200% and writes `wildlife_intensity.json` and `irrigation_intensity.json`.
 - Section 14 loops prevalence from 0% to 100% and writes `wildlife_prevalence.json`, `irrigation_prevalence.json`, and `both_prevalence.json`.
-- Section 15 `jsonencode`s those six structs into `fullfile(pwd, 'export')`.
+- Section 15 `jsonencode`s those six structs into `model/export/`.
 
 There is no `copyfile` into `dashboard/public/data/` in this script. You copy the six files. With the pond/well blend on, the names gain `_pond_well_50pct` (`scenarios_pond_well_50pct.json`, and the same suffix on the five sweep files).
 
@@ -31,7 +31,7 @@ There is no `copyfile` into `dashboard/public/data/` in this script. You copy th
 
 `dashboard/public/` is copied to the site root at build time, and the dev server exposes it as well. A file at `dashboard/public/data/baseline_fin.json` is requested as `{base}data/baseline_fin.json`.
 
-`dashboard/vite.config.ts` sets `base` from `VITE_BASE_PATH`, or `/` when that variable is unset. GitHub Actions sets `/baseline-updates/`. The Dockerfile and `build.sh` set `/`. `withBase()` joins that base with the relative path and strips a leading slash from the relative path so the join does not become `//`.
+`dashboard/vite.config.ts` sets `base` from `VITE_BASE_PATH`, or `/` when that variable is unset. GitHub Actions sets `/baseline-updates/`. The Dockerfile and `server/build.sh` set `/`. `withBase()` joins that base with the relative path and strips a leading slash from the relative path so the join does not become `//`.
 
 Filenames with spaces (`S_irrigation_stop at 0 d.json`, `S_soil amendment_HTPP.json`, and the others) go through `encodeURIComponent`. `scenarioDataUrl` encodes only the filename and puts `data/` in front of it. `sensitivityTestDataUrl` encodes `data`, `export_fin_Sensitivity`, and the filename one segment at a time, then joins them with `/`. Encoding the whole path in one call would encode the slashes.
 
@@ -71,7 +71,7 @@ Comparison pages keep their own slot state (which sweep or scenario, which level
 
 - The References page.
 - `isStaticDataMode()` and `VITE_DATA_MODE`. The loader never branches on them.
-- `export/` and `export (2)/` at the repo root. They are leftover JSON dumps. `.dockerignore` excludes them, and the React app does not fetch them.
+- `model/old_exports/export/` and `model/old_exports/export (2)/`. They are leftover JSON dumps. `.dockerignore` excludes them, and the React app does not fetch them.
 - `dashboard/dist/`. That is build output. Flask serves it in production. Editing it does not change the next `npm run dev` session.
 - `node_modules/`. Dependencies only.
 

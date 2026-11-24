@@ -1,8 +1,8 @@
 // Shared data shapes for the dashboard.
 //
 // The JSON interfaces mirror the structs that MATLAB passes to jsonencode:
-//   Updated_Baseline.m, "SECTION 9: EXPORT TO JSON" (single-scenario files), and
-//   new_scenario/Scenario_Updated.m, "SECTION 15: EXPORT TO JSON" (scenarios.json and
+//   model/Updated_Baseline.m, "SECTION 9: EXPORT TO JSON" (single-scenario files), and
+//   model/Scenario_Updated.m, "SECTION 15: EXPORT TO JSON" (scenarios.json and
 //   the five sweep files).
 // Property names must match the MATLAB struct field names exactly. The fetched JSON is
 // cast to these types with no runtime check (tryFetchJson in store/dataStore.ts), so a

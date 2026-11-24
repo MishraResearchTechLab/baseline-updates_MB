@@ -1,12 +1,12 @@
-"""WSGI app for Render: serve the static Vite build from dashboard/dist.
+"""WSGI app for Render: serve the static Vite build from <repo>/dashboard/dist.
 
 This file has no model code and no API. It only hands the built dashboard
 (HTML, JS, CSS, JSON under data/, images under img/) to the browser.
 
 Who runs it:
-- Dockerfile (second stage) starts it with gunicorn: ``gunicorn app:app``.
-- Procfile has the same gunicorn command for hosts that read a Procfile.
-- ``python app.py`` runs Flask's dev server on $PORT (default 10000).
+- Dockerfile (second stage) starts it with gunicorn: ``gunicorn --chdir server app:app``.
+- Procfile (repo root) has the same gunicorn command for hosts that read a Procfile.
+- ``python server/app.py`` runs Flask's dev server on $PORT (default 10000).
 
 dashboard/dist must exist first. Build it with
 ``cd dashboard && VITE_DATA_MODE=static VITE_BASE_PATH=/ npm run build:static``.
@@ -21,7 +21,8 @@ from pathlib import Path
 from flask import Flask, abort, send_from_directory
 from whitenoise import WhiteNoise
 
-DIST_DIR = Path(__file__).resolve().parent / "dashboard" / "dist"
+# This file lives in <repo>/server/, so the repo root is one level up.
+DIST_DIR = Path(__file__).resolve().parent.parent / "dashboard" / "dist"
 
 app = Flask(__name__, static_folder=None)
 

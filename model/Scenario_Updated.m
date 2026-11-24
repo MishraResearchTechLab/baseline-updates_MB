@@ -11,11 +11,12 @@
 %  3.5) and then loops over source levels.
 %
 %  HOW TO RUN
-%  Run it in MATLAB. Outputs go under pwd, so the folder you start in
-%  decides where the files land (starting in new_scenario/ writes to
-%  new_scenario/export/, not the repo-root export/).
+%  Open model/Scenario_Updated.m in MATLAB and Run it. Output paths are
+%  built from this file's location (model_dir below), so the current folder
+%  does not matter. Under "Run Section", start MATLAB in the repo root or in
+%  model/.
 %
-%  WHAT IT WRITES (Section 15, into fullfile(pwd, 'export'))
+%  WHAT IT WRITES (Section 15, into model/export/)
 %  - scenarios.json            Section 12: irrigation only, wildlife only,
 %                              both, plus deer/boar daily bands
 %  - wildlife_intensity.json   Section 13: wildlife load 20%..200%, 10 levels
@@ -24,7 +25,7 @@
 %  - irrigation_prevalence.json
 %  - both_prevalence.json
 %  With use_pond_well_blend = true every name gets "_pond_well_50pct"
-%  before ".json". Figures go to figures/png and figures/fig (Section 16).
+%  before ".json". Figures go to model/figures/png and model/figures/fig (Section 16).
 %
 %  THIS SCRIPT DOES NOT COPY INTO THE DASHBOARD. Copy the six files into
 %  dashboard/public/data/ yourself. The dashboard looks for the unsuffixed
@@ -37,6 +38,21 @@
 
 
 clc; clear; rng(1);
+
+% --- Paths ---------------------------------------------------------------
+% Every output path is built from this file's location, not from pwd, so
+% the script can be started from any folder. This file lives in <repo>/model/.
+model_dir = fileparts(mfilename('fullpath'));
+if isempty(model_dir) || ~exist(fullfile(model_dir, '..', 'dashboard'), 'dir')
+    % mfilename is empty under "Run Section" / evaluated selections. Fall
+    % back to pwd, accepting either the repo root or model/ as the start.
+    if exist(fullfile(pwd, 'model'), 'dir')
+        model_dir = fullfile(pwd, 'model');
+    else
+        model_dir = pwd;
+    end
+end
+repo_root = fileparts(model_dir);
 
 %% ========================================================================
 %  SECTION 1: INITIALIZATION & FIELD PARAMETERS
@@ -265,7 +281,7 @@ beta_dist_onion = makedist('Beta', 'a', pert_alpha1_onion, 'b', pert_alpha2_onio
 % to the initial literature-based guess. Saved under a scenario-specific
 % filename (see Section 3.5) so it never clobbers / is clobbered by
 % Updated_Baseline.m's own june_end_cfu_distribution.mat.
-scenario_june_end_matfile = 'scenario_june_end_cfu_distribution.mat';
+scenario_june_end_matfile = fullfile(model_dir, 'scenario_june_end_cfu_distribution.mat');
 if exist(scenario_june_end_matfile, 'file')
     prior_fit = load(scenario_june_end_matfile, 'mu_fit', 'sigma_fit');
     june_end_dist = makedist('Lognormal', prior_fit.mu_fit, prior_fit.sigma_fit);
@@ -2248,7 +2264,7 @@ both_prev_data.harvestDay.medHarvestDay = med_har_day;
 %% ========================================================================
 fprintf('\n========== EXPORTING TO JSON ==========\n');
 
-export_dir = fullfile(pwd, 'export');
+export_dir = fullfile(model_dir, 'export');
 fprintf('  Export directory: %s\n', export_dir);
 if ~exist(export_dir, 'dir')
     [status, msg] = mkdir(export_dir);
@@ -2665,7 +2681,7 @@ fprintf('\n=== VERIFICATION COMPLETE ===\n');
 fprintf('\n========== SAVING FIGURES ==========\n');
 
 % --- create output directories ---
-fig_dir     = fullfile(pwd, 'figures');
+fig_dir     = fullfile(model_dir, 'figures');
 fig_dir_png = fullfile(fig_dir, 'png');
 fig_dir_fig = fullfile(fig_dir, 'fig');
 

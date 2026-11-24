@@ -86,7 +86,7 @@ Scenario comparison starts with baseline, poultry litter, white-tailed deer, and
 
 ## Field the model uses
 
-These are the switches at the top of `Updated_Baseline.m`. The dashboard cannot change them. It can only display a JSON that was produced with one of them changed.
+These are the switches at the top of `model/Updated_Baseline.m`. The dashboard cannot change them. It can only display a JSON that was produced with one of them changed.
 
 - Planting day is drawn in November-December (day 124 through 184 of the July-start year). Establishment is 14 to 28 days, vegetative growth 28 to 35 days, bulb development 42 to 56 days, maturation 7 to 14 days. Harvest can fall in the next July-start year.
 - Irrigation depth is 0.50 in every 7 days in establishment and vegetative growth. During bulbing the depth is a PERT sample from 0.50, 0.60, 1.00 inches every 3 days. `irrigation_volume_factor` multiplies all of those depths. 1.00 is the full amount. 0.75, 0.50, and 0.25 are 75%, 50%, and 25% of that amount.
@@ -103,10 +103,10 @@ These are the switches at the top of `Updated_Baseline.m`. The dashboard cannot 
 
 ## How to put a new run on the screen
 
-1. In MATLAB, `cd` to the repository root so `pwd` is this folder. `Updated_Baseline.m` writes `fullfile(pwd, 'export')` and copies the same file to `fullfile(pwd, 'dashboard', 'public', 'data')`.
+1. Open `model/Updated_Baseline.m` in MATLAB. It builds its paths from its own location, so the current folder does not matter: it writes `model/export/<name>.json` and copies the same file to `dashboard/public/data/`. (If you use "Run Section" instead of Run, start MATLAB in the repo root or in `model/`.)
 2. Set one switch in Section 1. Leave the others at the values that match the button you want to update. The naming block in Section 9 only recognizes some combinations. Read [DATA_FILES.md](DATA_FILES.md) and rename the output to the name in the "Dashboard fetches" column.
 3. Run `Updated_Baseline.m`. It calls `jsonencode` and writes pretty-printed JSON. `rng(1)` and `iterations = 1000` are at the top. Change either and the percentiles move.
-4. For a sensitivity or prevalence sweep, run `new_scenario/Scenario_Updated.m`. It writes six files into `export/` under the current `pwd`. If you start MATLAB in `new_scenario/`, that folder is `new_scenario/export/`, not the repo-root `export/`. Copy `scenarios.json`, `wildlife_intensity.json`, `irrigation_intensity.json`, `wildlife_prevalence.json`, `irrigation_prevalence.json`, and `both_prevalence.json` into `dashboard/public/data/`. If `use_pond_well_blend` is on, the script inserts `_pond_well_50pct` before `.json`. The dashboard's first choice is the name without that suffix. It falls back to `dashboard/public/data/export_fin_Sensitivity/` only when the unsuffixed file is missing.
+4. For a sensitivity or prevalence sweep, run `model/Scenario_Updated.m`. It writes six files into `model/export/`. Copy `scenarios.json`, `wildlife_intensity.json`, `irrigation_intensity.json`, `wildlife_prevalence.json`, `irrigation_prevalence.json`, and `both_prevalence.json` into `dashboard/public/data/`. If `use_pond_well_blend` is on, the script inserts `_pond_well_50pct` before `.json`. The dashboard's first choice is the name without that suffix. It falls back to `dashboard/public/data/export_fin_Sensitivity/` only when the unsuffixed file is missing.
 5. Restart `npm run dev`, or refresh if the dev server is already running. Vite serves `public/` as static files, so a replaced JSON is picked up on the next page load. `loadData()` runs once, when `App` mounts.
 
 The app does not watch the JSON folder and does not upload anything. Replacing a file on disk is the whole update.
@@ -117,7 +117,7 @@ Local development is in the root [README](../README.md). Two hosting paths exist
 
 GitHub Pages builds on every push to `main`, and when someone starts the workflow by hand. The job runs in `dashboard/`, uses `npm ci`, sets `VITE_DATA_MODE=static` and `VITE_BASE_PATH=/baseline-updates/`, and uploads `dashboard/dist`. Asset URLs have to include `/baseline-updates/` or the JSON and images 404 on that host. `withBase()` in `publicUrl.ts` prepends `import.meta.env.BASE_URL`, which Vite fills from `VITE_BASE_PATH`.
 
-Render uses the Dockerfile. The first stage is Node 20: `npm ci`, then `npm run build:static` with `VITE_BASE_PATH=/`. The second stage is Python 3.12: install `requirements.txt`, copy `app.py` and `dashboard/dist`, and run gunicorn on port 10000 unless `PORT` is set. `app.py` serves `index.html` at `/` and for any path that is not a real file, so a refresh of a client route still returns the app. Hashed assets go through WhiteNoise. `build.sh` does the same Node-then-pip sequence on a machine that is not using Docker. `render.yaml` selects the Docker service.
+Render uses the Dockerfile. The first stage is Node 20: `npm ci`, then `npm run build:static` with `VITE_BASE_PATH=/`. The second stage is Python 3.12: install `server/requirements.txt`, copy `server/app.py` and `dashboard/dist`, and run gunicorn on port 10000 unless `PORT` is set. `server/app.py` serves `index.html` at `/` and for any path that is not a real file, so a refresh of a client route still returns the app. Hashed assets go through WhiteNoise. `server/build.sh` does the same Node-then-pip sequence on a machine that is not using Docker. `render.yaml` selects the Docker service.
 
 `VITE_DATA_MODE=api` changes nothing except `isStaticDataMode()`, and nothing in the load path calls `isStaticDataMode()`. The fetch URLs are always the static JSON files.
 

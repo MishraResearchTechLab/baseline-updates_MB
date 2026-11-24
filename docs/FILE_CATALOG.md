@@ -4,13 +4,28 @@ Every tracked file in the repository and what it is responsible for. Paths are r
 
 How the pieces connect: MATLAB scripts write JSON. The JSON sits in `dashboard/public/data/`. The React app fetches it once at startup and draws charts. GitHub Pages or Render serves the built app. The full path, step by step, is in [HOW_DATA_MOVES.md](HOW_DATA_MOVES.md).
 
-## Model (MATLAB)
+## Folder map
+
+The top-level folders follow the four layers. Each file below belongs to exactly one of them.
+
+| Folder | Layer | What lives there |
+| --- | --- | --- |
+| `model/` | 1. Model (offline "backend") | MATLAB scripts, their run outputs (`export/`, `figures/`, ignored by git) and old JSON dumps |
+| `dashboard/public/data/` | 2. Data (the contract) | The JSON the model writes and the frontend reads |
+| `dashboard/` (everything else) | 3. Frontend | React app, build and lint config |
+| `server/` | 4. Hosting | `app.py` static file server, its Python requirements, the non-Docker build script |
+| repo root | 4. Hosting | Only files a host requires at the root: `Dockerfile`, `render.yaml`, `Procfile`, `runtime.txt`, `.github/` |
+| `scripts/`, `docs/` | Tooling and documentation | One-off JSON patch script; these guides |
+
+There is no API backend. `server/app.py` hands out the built files and computes nothing.
+
+## Model (MATLAB, `model/`)
 
 | File | Responsible for |
 | --- | --- |
-| `Updated_Baseline.m` | The single-scenario Monte Carlo model (1000 iterations, `rng(1)`, 58,080 plants on 1 acre). Every source goes into soil first, then onto the onion from bulbing to harvest. You change one manual switch in Section 1 and run it from the repo root. It writes `export/<name>.json`, copies the same file to `dashboard/public/data/`, and saves figures to `figures/png` and `figures/fig`. Its output feeds the Baseline page and Scenario Comparison. The file name it picks is not always the name the dashboard fetches; see [DATA_FILES.md](DATA_FILES.md). |
-| `new_scenario/Scenario_Updated.m` | The multi-level runs. It repeats the field and soil model, then writes `scenarios.json` (Section 12), the two intensity sweeps at 20% to 200% (Section 13) and the three prevalence sweeps at 0% to 100% (Section 14) into `export/` under the current folder. It does not copy into the dashboard. Its output feeds the two Sensitivity pages. |
-| `default_baseline.m` | The older single-scenario script, kept for reference. It still has a direct irrigation-to-onion route, has fewer switches, and writes only `export/baseline.json`. Do not use its output for the dashboard. |
+| `model/Updated_Baseline.m` | The single-scenario Monte Carlo model (1000 iterations, `rng(1)`, 58,080 plants on 1 acre). Every source goes into soil first, then onto the onion from bulbing to harvest. You change one manual switch in Section 1 and run it from any folder (paths are built from the script's location). It writes `model/export/<name>.json`, copies the same file to `dashboard/public/data/`, and saves figures to `model/figures/png` and `model/figures/fig`. Its output feeds the Baseline page and Scenario Comparison. The file name it picks is not always the name the dashboard fetches; see [DATA_FILES.md](DATA_FILES.md). |
+| `model/Scenario_Updated.m` | The multi-level runs. It repeats the field and soil model, then writes `scenarios.json` (Section 12), the two intensity sweeps at 20% to 200% (Section 13) and the three prevalence sweeps at 0% to 100% (Section 14) into `model/export/`. It does not copy into the dashboard. Its output feeds the two Sensitivity pages. |
+| `model/legacy/default_baseline.m` | The older single-scenario script, kept for reference. It still has a direct irrigation-to-onion route, has fewer switches, and writes only `export/baseline.json`. Do not use its output for the dashboard. |
 
 ## Data on disk
 
@@ -18,8 +33,8 @@ How the pieces connect: MATLAB scripts write JSON. The JSON sits in `dashboard/p
 | --- | --- |
 | `dashboard/public/data/*.json` | The 19 single-scenario files plus `scenarios.json` and the five sweep files. These are the only numbers the dashboard shows. One row per file in [DATA_FILES.md](DATA_FILES.md). |
 | `dashboard/public/data/export_fin_Sensitivity/*.json` | Fallback copies of the six `Scenario_Updated.m` files with the `_pond_well_50pct` suffix. The loader uses one only when the unsuffixed file in `public/data/` fails to load. Today each is byte-identical to its unsuffixed twin. |
-| `export/baseline.json` | An earlier `Updated_Baseline.m` dump. The app does not fetch it. |
-| `export (2)/*.json` | Earlier baseline, deer, boar and no-runoff dumps. The app does not fetch them. `scripts/patch-median-onion-json.mjs` still patches this folder. |
+| `model/old_exports/export/baseline.json` | An earlier `Updated_Baseline.m` dump. The app does not fetch it. |
+| `model/old_exports/export (2)/*.json` | Earlier baseline, deer, boar and no-runoff dumps. The app does not fetch them. `scripts/patch-median-onion-json.mjs` still patches this folder. |
 | `dashboard/public/img/Model Field Structure.png`, `Onion Production Calendar.png` | The two figures on the Overview page. |
 | `dashboard/public/img/vidalia-onion-fields.jpeg`, `gemini-onion-fields.jpeg` | Photos in the public folder. No page uses them. |
 | `dashboard/public/favicon.svg`, `icons.svg` | Vite template icons. `index.html` and the components do not link them. |
@@ -100,19 +115,19 @@ How the pieces connect: MATLAB scripts write JSON. The JSON sits in `dashboard/p
 | `dashboard/.gitignore` | Keeps `node_modules`, `dist`, `.env` files and the local `Img/` copy out of git. |
 | `dashboard/README.md` | Frontend scripts, environment variables and the layout of `src/`. |
 
-## Hosting and deployment
+## Hosting and deployment (`server/` and repo root)
 
 | File | Responsible for |
 | --- | --- |
 | `.github/workflows/deploy-pages.yml` | On every push to `main` (or a manual run), builds the dashboard with `VITE_BASE_PATH=/baseline-updates/` and publishes `dashboard/dist` to GitHub Pages. |
 | `render.yaml` | Render blueprint: one free Docker web service built from `./Dockerfile`, on port 10000. |
-| `Dockerfile` | Two-stage image for Render. Node 20 builds `dashboard/dist` with `VITE_BASE_PATH=/`. Python 3.12 then runs `app.py` under gunicorn. |
-| `.dockerignore` | Leaves MATLAB files, old exports, `node_modules`, `dist` and `.env` files out of the Docker build. |
-| `app.py` | A small Flask app that serves `dashboard/dist`. Real files go through WhiteNoise, and any other path returns `index.html`. Returns 503 with build instructions if `dist` is missing. No model code and no API. |
-| `requirements.txt` | Python packages for `app.py`: Flask, gunicorn, WhiteNoise. |
-| `runtime.txt` | Python version pin (3.12.8) for hosts that read it. The Dockerfile sets its own Python image. |
-| `Procfile` | The gunicorn start command for hosts that read a Procfile. |
-| `build.sh` | The non-Docker version of the Dockerfile build: install Node if needed, build the dashboard, pip install. `render.yaml` uses Docker, so Render does not call it today. |
+| `Dockerfile` | Two-stage image for Render. Node 20 builds `dashboard/dist` with `VITE_BASE_PATH=/`. Python 3.12 then runs `server/app.py` under gunicorn (`--chdir server`). |
+| `.dockerignore` | Leaves `model/`, `docs/`, `node_modules`, `dist` and `.env` files out of the Docker build. |
+| `server/app.py` | A small Flask app that serves `dashboard/dist`. Real files go through WhiteNoise, and any other path returns `index.html`. Returns 503 with build instructions if `dist` is missing. No model code and no API. |
+| `server/requirements.txt` | Python packages for `server/app.py`: Flask, gunicorn, WhiteNoise. |
+| `runtime.txt` | Python version pin (3.12.8) for hosts that read it at the root. The Dockerfile sets its own Python image. |
+| `Procfile` | The gunicorn start command (`--chdir server app:app`) for hosts that read a Procfile. Stays at the root because hosts look for it there. |
+| `server/build.sh` | The non-Docker version of the Dockerfile build: install Node if needed, build the dashboard, pip install. `render.yaml` uses Docker, so Render does not call it today. |
 
 ## Scripts and repository files
 
@@ -125,8 +140,10 @@ How the pieces connect: MATLAB scripts write JSON. The JSON sits in `dashboard/p
 | `docs/HOW_DATA_MOVES.md` | The path from a MATLAB variable to a chart, with every fetch listed. |
 | `docs/DATA_FILES.md` | Every JSON file, the setting recorded inside it, and where file names and buttons do not match. |
 | `docs/FILE_CATALOG.md` | This file. |
+| `docs/KNOWLEDGE_TRANSFER.md` | Handover notes: tools per stage, team workflow, open issues. |
+| `model/README.md`, `server/README.md` | One-screen summaries of those two folders. |
 | `docs/KNOWLEDGE_TRANSFER.md` | The handover: tools used for each task, versions, how the team works, recipes for common changes, and open issues. |
-| `.gitignore` | Keeps dependencies, build output, secrets, MATLAB scratch files, editor folders and `dashboard/Img/` out of git. |
+| `.gitignore` | Keeps dependencies, build output, secrets, MATLAB scratch files and run outputs (`model/export/`, `model/figures/`), editor folders and `dashboard/Img/` out of git. |
 
 ## Folders that are not tracked
 
@@ -138,4 +155,4 @@ These can exist on your machine and are ignored by git.
 | `dashboard/dist/` | Build output from `npm run build`. Flask serves it in production. Editing it has no effect on the next build. |
 | `dashboard/Img/` | A local copy of images. The app serves `dashboard/public/img/` only. |
 
-The MATLAB scripts also create `figures/png/` and `figures/fig/` under the folder MATLAB runs in. `.gitignore` does not list `figures/`, so `git status` shows those images after a run. Commit them only on purpose.
+The two current MATLAB scripts also create `model/export/`, `model/figures/png/` and `model/figures/fig/`, plus the carryover fits `model/*.mat`. `.gitignore` lists all of them, so a model run does not show up in `git status`; only the copy in `dashboard/public/data/` does. `model/legacy/default_baseline.m` still writes `export/` and `figures/` under whatever folder MATLAB is in.

@@ -11,8 +11,10 @@
 %  the JSON this script writes.
 %
 %  HOW TO RUN
-%  1. In MATLAB, cd to the repository root (pwd must be the repo root,
-%     because the output paths are built from pwd).
+%  1. Open model/Updated_Baseline.m in MATLAB and Run it. Output paths are
+%     built from this file's location (model_dir / repo_root below), so the
+%     current folder does not matter. Under "Run Section", start MATLAB in
+%     the repo root or in model/.
 %  2. Change ONE manual switch in Section 1 (search for "% manual:").
 %     Switches: irrigation_volume_factor, irr_stop_before_undercut,
 %     curing_days, soil_transfer_start, soil_transfer_interval,
@@ -23,9 +25,10 @@
 %     same switches give the same numbers.
 %
 %  WHAT IT WRITES
-%  - export/<name>.json (pretty-printed jsonencode of baseline_data)
+%  - model/export/<name>.json (pretty-printed jsonencode of baseline_data)
 %  - dashboard/public/data/<name>.json (same bytes, copied)
-%  - figures/png/*.png and figures/fig/*.fig (Section 10 at the end)
+%  - model/figures/png/*.png and model/figures/fig/*.fig (Section 10 at the end)
+%  - model/june_end_cfu_distribution.mat (carryover fit reused by the next run)
 %  <name> is picked by the naming block near the end of the JSON export
 %  section. Several dashboard names (baseline_fin.json, baseline_feces_9.json,
 %  Wildlife_freq_7.json, the irrigation-stop and soil-amendment files) are
@@ -56,6 +59,21 @@
 
 
 clc; clear; rng(1);
+
+% --- Paths ---------------------------------------------------------------
+% Every output path is built from this file's location, not from pwd, so
+% the script can be started from any folder. This file lives in <repo>/model/.
+model_dir = fileparts(mfilename('fullpath'));
+if isempty(model_dir) || ~exist(fullfile(model_dir, '..', 'dashboard'), 'dir')
+    % mfilename is empty under "Run Section" / evaluated selections. Fall
+    % back to pwd, accepting either the repo root or model/ as the start.
+    if exist(fullfile(pwd, 'model'), 'dir')
+        model_dir = fullfile(pwd, 'model');
+    else
+        model_dir = pwd;
+    end
+end
+repo_root = fileparts(model_dir);
 
 %% ========================================================================
 %  SECTION 1: INITIALIZATION & FIELD PARAMETERS
@@ -412,7 +430,7 @@ fprintf('  Part 0: Previous year carryover (from June-end distribution)...\n');
 % Self-consistent carryover: if a prior run already fit the model's own
 % end-of-June CFU distribution, load and reuse it. Otherwise fall back to
 % the fit is (re)computed and saved after each run (end-of-June soil CFU block).
-june_end_matfile = 'june_end_cfu_distribution.mat';
+june_end_matfile = fullfile(model_dir, 'june_end_cfu_distribution.mat');
 if exist(june_end_matfile, 'file')
     prior_fit = load(june_end_matfile, 'mu_fit', 'sigma_fit');
     june_end_dist = makedist('Lognormal', prior_fit.mu_fit, prior_fit.sigma_fit);
@@ -962,7 +980,7 @@ fprintf('  june_end_dist = makedist(''Lognormal'', %.4f, %.4f);\n', mu_fit, sigm
 fprintf('  ----------------------------------------------------------------\n');
 
 % save for future use as next-year carryover
-save('june_end_cfu_distribution.mat', 'june_end_cfu', 'mu_fit', 'sigma_fit');
+save(fullfile(model_dir, 'june_end_cfu_distribution.mat'), 'june_end_cfu', 'mu_fit', 'sigma_fit');
 
 % Legacy irrigation-pathway daily matrices (direct route removed; kept for export shape)
 CFU_irrigation_daily = zeros(iterations, 365);
@@ -2504,7 +2522,7 @@ fprintf('\n========== CURING THRESHOLD ANALYSIS COMPLETE ==========\n');
 %% ========================================================================
 %  SECTION 9: EXPORT TO JSON
 %% ========================================================================
-%  Writes baseline.json to ./export/ - the reference (100%/100%) scenario.
+%  Writes <name>.json to model/export/ - the reference (100%/100%) scenario.
 %  Uses the same 7-band fan structure (Min/P5/P25/P50/P75/P95/Max) as the
 %  SA_wildlife_*/SA_irrig_* matrices exported from File 2, so that baseline
 %  and sensitivity scenarios can be overlaid consistently in the dashboard.
@@ -2512,8 +2530,8 @@ fprintf('\n========== CURING THRESHOLD ANALYSIS COMPLETE ==========\n');
 fprintf('\n========== EXPORTING TO JSON ==========\n');
 
 % --- set export directory using absolute path ---
-export_dir = fullfile(pwd, 'export');
-dashboard_data_dir = fullfile(pwd, 'dashboard', 'public', 'data');
+export_dir = fullfile(model_dir, 'export');
+dashboard_data_dir = fullfile(repo_root, 'dashboard', 'public', 'data');
 fprintf('  Export directory: %s\n', export_dir);
 fprintf('  Dashboard data directory: %s\n', dashboard_data_dir);
 
@@ -2971,7 +2989,7 @@ fprintf('\n=== VERIFICATION COMPLETE ===\n');
 fprintf('\n========== SAVING FIGURES ==========\n');
 
 % --- create output directories ---
-fig_dir     = fullfile(pwd, 'figures');
+fig_dir     = fullfile(model_dir, 'figures');
 fig_dir_png = fullfile(fig_dir, 'png');
 fig_dir_fig = fullfile(fig_dir, 'fig');
 

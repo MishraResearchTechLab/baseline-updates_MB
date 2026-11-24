@@ -41,3 +41,7 @@ pnpm-debug.log*
 
 # Large unused local image dumps (dashboard serves public/img/)
 dashboard/Img/
+
+# MATLAB run outputs (the dashboard copy lives in dashboard/public/data/)
+model/export/
+model/figures/

@@ -8,6 +8,21 @@ Live site: https://monishbajaj.github.io/baseline-updates/
 
 Repository: https://github.com/MonishBajaj/baseline-updates
 
+## Project map
+
+There is no API backend. The project has four layers, and the folders follow them:
+
+```
+model/                  1. MODEL (offline "backend")  MATLAB, run by hand; writes JSON
+dashboard/public/data/  2. DATA (the contract)        JSON the model writes and the site reads
+dashboard/              3. FRONTEND                   React + Vite app that fetches the JSON and draws charts
+server/                 4. HOSTING                    Flask static file server for Render (no computation)
+Dockerfile, render.yaml, Procfile, runtime.txt, .github/   hosting files that must sit at the root
+scripts/  docs/         tooling and guides
+```
+
+MATLAB → JSON in `dashboard/public/data/` → React reads it in the browser → GitHub Pages or Render serves the built files.
+
 ## Read this first
 
 | Document | What it answers |
@@ -53,14 +68,14 @@ npm run preview -- --base /baseline-updates/
 
 ## Where the numbers come from
 
-`Updated_Baseline.m` (repo root) is the single-scenario model. Change one switch near the top, run it in MATLAB from the repo root, and it writes one JSON into `export/` and copies that file into `dashboard/public/data/`. The automatic filename is not always the name the dashboard fetches. See [docs/DATA_FILES.md](docs/DATA_FILES.md) before you replace a file.
+`model/Updated_Baseline.m` is the single-scenario model. Change one switch near the top and run it in MATLAB (from any folder). It writes one JSON into `model/export/` and copies that file into `dashboard/public/data/`. The automatic filename is not always the name the dashboard fetches. See [docs/DATA_FILES.md](docs/DATA_FILES.md) before you replace a file.
 
-`new_scenario/Scenario_Updated.m` writes the sensitivity and prevalence sweeps (`scenarios.json`, two intensity files, three prevalence files) into `export/` next to the working directory. It does not copy them into `dashboard/public/data/`. Copy those six files yourself.
+`model/Scenario_Updated.m` writes the sensitivity and prevalence sweeps (`scenarios.json`, two intensity files, three prevalence files) into `model/export/`. It does not copy them into `dashboard/public/data/`. Copy those six files yourself.
 
-`default_baseline.m` is an older script. It still has a direct irrigation-to-onion route. `Updated_Baseline.m` sends every source through soil first. The dashboard types match the newer export.
+`model/legacy/default_baseline.m` is an older script. It still has a direct irrigation-to-onion route. `Updated_Baseline.m` sends every source through soil first. The dashboard types match the newer export.
 
 ## Deploy
 
 GitHub Actions (`.github/workflows/deploy-pages.yml`) builds the dashboard with `VITE_BASE_PATH=/baseline-updates/` and publishes `dashboard/dist` to GitHub Pages.
 
-Render (`render.yaml`, `Dockerfile`) builds the same static app with `VITE_BASE_PATH=/` and serves `dashboard/dist` with gunicorn, Flask, and WhiteNoise (`app.py`). `build.sh` is the non-Docker equivalent of that build.
+Render (`render.yaml`, `Dockerfile`) builds the same static app with `VITE_BASE_PATH=/` and serves `dashboard/dist` with gunicorn, Flask, and WhiteNoise (`server/app.py`). `server/build.sh` is the non-Docker equivalent of that build.

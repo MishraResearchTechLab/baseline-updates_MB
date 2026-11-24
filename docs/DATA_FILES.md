@@ -1,6 +1,6 @@
 # Data files
 
-All runtime JSON lives in `dashboard/public/data/`. The TypeScript shapes are `dashboard/src/types/index.ts`. Field names match the struct fields `Updated_Baseline.m` assigns before `jsonencode`. Older exports may omit optional fields (`sourceContribution`, `medianOnionCFU`, `wildlifeSpecies`, `waterQuality`, and the rest marked optional in `types/index.ts`). The UI checks for those before it draws them.
+All runtime JSON lives in `dashboard/public/data/`. The TypeScript shapes are `dashboard/src/types/index.ts`. Field names match the struct fields `model/Updated_Baseline.m` assigns before `jsonencode`. Older exports may omit optional fields (`sourceContribution`, `medianOnionCFU`, `wildlifeSpecies`, `waterQuality`, and the rest marked optional in `types/index.ts`). The UI checks for those before it draws them.
 
 Day 1 of every daily array is July 1. Month index 0 is July. Harvest charts read indices 6 through 10 (January through May).
 
@@ -90,7 +90,7 @@ Prevalence files store `daily.p50` and `monthly.p50` only, plus `harvestDay.medi
 
 ## Other JSON on disk
 
-`export/baseline.json` and the files under `export (2)/` are earlier dumps. The app does not fetch them. Docker builds ignore those folders (`.dockerignore`).
+`model/old_exports/export/baseline.json` and the files under `model/old_exports/export (2)/` are earlier dumps. The app does not fetch them. Docker builds ignore the whole `model/` folder (`.dockerignore`).
 
 ## Fields the charts actually use
 

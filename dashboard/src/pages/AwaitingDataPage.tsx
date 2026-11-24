@@ -6,7 +6,7 @@
  *
  * Renders the page title and description it is given, a yellow "Waiting on simulation
  * output" card, and the list of filenames passed in `requiredFiles`. The card text tells
- * the reader to run new_scenario/Scenario_Updated.m and copy the output into
+ * the reader to run model/Scenario_Updated.m and copy the output into
  * dashboard/public/data/.
  *
  * Reads no store and keeps no state. Everything comes from props.

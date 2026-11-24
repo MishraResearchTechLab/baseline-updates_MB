@@ -12,11 +12,11 @@
  * Run from anywhere with Node 20.11+ (uses import.meta.dirname):
  *   node scripts/patch-median-onion-json.mjs
  * It rewrites every .json in dashboard/public/data, dashboard/dist/data and
- * "export (2)" in place, re-formatted with 2-space indentation. Files without
+ * "model/old_exports/export (2)" in place, re-formatted with 2-space indentation. Files without
  * summary or histograms.combinedLog10 are skipped. It does not descend into
  * subfolders such as public/data/export_fin_Sensitivity/.
  *
- * New exports from Updated_Baseline.m already include medianOnionCFU, so this
+ * New exports from model/Updated_Baseline.m already include medianOnionCFU, so this
  * is only needed for old files. The browser has the same fallback in
  * dashboard/src/lib/summaryMetrics.ts.
  */
@@ -84,7 +84,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const dirs = [
   path.join(root, 'dashboard/public/data'),
   path.join(root, 'dashboard/dist/data'),
-  path.join(root, 'export (2)'),
+  path.join(root, 'model/old_exports/export (2)'),
 ];
 
 const results = [];

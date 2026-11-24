@@ -8,10 +8,12 @@
 # Steps: install Node 20 if node is missing or older than 18 (needs apt and
 # root), run `npm ci` and `npm run build:static` in dashboard/ with
 # VITE_BASE_PATH=/, check that dist/index.html exists, then pip install
-# requirements.txt. After this, start the server with the Procfile command.
+# server/requirements.txt. After this, start the server with the Procfile
+# command from the repo root. Run it as: bash server/build.sh
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+# This script lives in <repo>/server/; ROOT is the repo root.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 echo "==> Installing Node.js 20 (if needed)"
@@ -38,6 +40,6 @@ cd "$ROOT"
 
 echo "==> Installing Python dependencies"
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r server/requirements.txt
 
 echo "==> Build complete"
