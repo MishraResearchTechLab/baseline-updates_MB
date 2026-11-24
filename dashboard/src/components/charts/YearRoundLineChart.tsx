@@ -1,13 +1,39 @@
+/**
+ * YearRoundLineChart
+ *
+ * Line chart of soil E. coli over the 365-day model year (day 1 = July 1,
+ * day 365 = June 30). One or more lines can be drawn on the same axes, which
+ * is how the comparison pages overlay scenarios.
+ *
+ * Data: each line's `data` is 365 daily CFU/g values, usually `daily.p50`
+ * (median soil CFU) from a scenario or sweep JSON. Values are plotted as
+ * log10p1(n) = log10(max(n, 0) + 1). A value of 0 plots at 0 and 9 plots at 1.
+ * Missing days are treated as 0.
+ *
+ * X axis ticks sit at MONTH_TICKS (day 15, 46, 77, ...) with labels from
+ * MONTH_LABELS, so each label falls mid-month.
+ *
+ * Gotcha: each line's `label` doubles as its Recharts dataKey and React key.
+ * Two lines with the same label overwrite each other, so callers must make
+ * labels unique.
+ *
+ * Used by: BaselinePage, SensitivityPage, ComparisonPage, ScenarioComparisonPage.
+ */
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, CardContent, CardHeader, CardSubtitle, CardTitle } from '@/components/ui/Card';
 import { MONTH_LABELS, MONTH_TICKS } from '@/constants';
 import { log10p1 } from '@/lib/utils';
 
+/** One series on the chart. */
 export interface ChartLine {
-  data: number[]; // 365 daily values
+  /** 365 daily CFU/g values, day 1 = July 1. Raw counts, not log values. */
+  data: number[];
   color: string;
+  /** Legend text. Also the dataKey, so it must be unique within one chart. */
   label: string;
+  /** Thicker stroke (2.5px instead of 1.5px). */
   bold?: boolean;
+  /** Dashed stroke. SensitivityPage uses it for the 100% reference line. */
   dashed?: boolean;
 }
 
@@ -15,9 +41,15 @@ interface YearRoundLineChartProps {
   lines: ChartLine[];
   title: string;
   subtitle?: string;
+  /** Chart height in pixels. Default 300. */
   height?: number;
 }
 
+/**
+ * Custom rotated Y axis label: "E. coli (log10 CFU/g) in the soil", with
+ * "E. coli" in italics and "10" as a subscript. Recharts' plain string label
+ * cannot mix styles, so this draws its own SVG <text>.
+ */
 function SoilYAxisLabel(props: {
   viewBox?: Partial<{ x: number; y: number; width: number; height: number }> | unknown;
 }) {
@@ -44,6 +76,8 @@ function SoilYAxisLabel(props: {
 }
 
 export function YearRoundLineChart({ lines, title, subtitle, height = 300 }: YearRoundLineChartProps) {
+  // Recharts wants one object per X value: { day, [label1]: y1, [label2]: y2, ... }.
+  // Each line's raw CFU is converted to log10(CFU + 1) here.
   const chartData = Array.from({ length: 365 }, (_, i) => {
     const point: Record<string, number> = { day: i + 1 };
     lines.forEach((line) => {

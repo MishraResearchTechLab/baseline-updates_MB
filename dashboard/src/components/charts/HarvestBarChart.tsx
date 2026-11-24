@@ -1,30 +1,58 @@
+/**
+ * HarvestBarChart
+ *
+ * Grouped bar chart of "percent of onions above a CFU threshold" for the five
+ * harvest months, January through May. Each month gets four bars: > 1, > 5,
+ * > 10 and > 20 CFU per onion (green, blue, orange, red, from THRESHOLD_COLORS
+ * in constants/index.ts).
+ *
+ * Data: `threshByMonth` is a 12 x 4 array in July-start month order, the same
+ * shape as `thresholdByMonth.meanPct` in the scenario and sweep JSON files.
+ * The chart reads only rows 6 to 10 (HARVEST_INDICES), which are Jan to May
+ * when index 0 is July. A missing row is drawn as four zero bars.
+ *
+ * The Y axis is fixed at 0 to 100%. The legend is drawn by ChartLegend so its
+ * order matches the bars, and the tooltip is sorted the same way.
+ *
+ * Used by: BaselinePage, SensitivityPage, ComparisonPage, ScenarioComparisonPage.
+ */
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartLegend } from './ChartLegend';
 import { Card, CardContent, CardHeader, CardSubtitle, CardTitle } from '@/components/ui/Card';
 import { HARVEST_INDICES, HARVEST_MONTH_NAMES, THRESHOLD_COLORS, THRESHOLD_KEYS, THRESHOLD_LABELS } from '@/constants';
 
 interface HarvestBarChartProps {
-  /** [12 months][4 thresholds], Jul-start month order — matches thresholdByMonth.meanPct */
+  /**
+   * [12 months][4 thresholds] in July-start month order, matching
+   * `thresholdByMonth.meanPct`. Values are percents (0 to 100).
+   */
   threshByMonth: number[][];
+  /** Card title. "E. coli" in it is italicized by CardTitle. */
   title: string;
   subtitle?: string;
+  /** Extra classes for the card header, e.g. a colored band on comparison cards. */
   headerClassName?: string;
 }
 
+/** Y axis ticks: one decimal place. */
 function formatAxisPct(v: number): string {
   return `${v.toFixed(1)}%`;
 }
 
+/** Tooltip values: three decimal places, because many harvest percents are well under 1%. */
 function formatTooltipPct(v: number): string {
   return `${v.toFixed(3)}%`;
 }
 
+/** Sort key for tooltip rows so they list > 1 CFU first and > 20 CFU last. */
 function thresholdItemOrder(dataKey: unknown): number {
   const idx = THRESHOLD_KEYS.indexOf(dataKey as (typeof THRESHOLD_KEYS)[number]);
   return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
 }
 
 export function HarvestBarChart({ threshByMonth, title, subtitle, headerClassName }: HarvestBarChartProps) {
+  // One object per harvest month. HARVEST_INDICES maps Jan..May to rows 6..10
+  // of the July-start array. gt1..gt20 are the four threshold columns.
   const chartData = HARVEST_MONTH_NAMES.map((month, i) => {
     const row = threshByMonth[HARVEST_INDICES[i]] ?? [0, 0, 0, 0];
     return {

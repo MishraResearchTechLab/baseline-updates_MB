@@ -1,3 +1,25 @@
+/**
+ * Sidebar
+ *
+ * The dark navigation column on the left (256px wide, below the header).
+ * It has one button per page and a "Model Setup" footer.
+ *
+ * Navigation: clicking a button calls `setActiveTab(id)` in the scenario
+ * store. App.tsx reads `activeTab` and renders the matching page. There is no
+ * router and no URL per page, so a browser refresh goes back to Overview.
+ *
+ * Yellow dot: buttons with `requiresScenarioData: true` (Sensitivity Analysis
+ * and Sensitivity Analysis Comparison) show a small yellow dot while any of
+ * the five sweep files is missing from the data store (wildlife and
+ * irrigation intensity, and the three prevalence files). The button still
+ * works. The page itself explains which files are missing.
+ *
+ * Footer: region, field size and plant count come from FIELD_INFO in
+ * constants/index.ts. "Simulation runs" is `baseline.summary.iterations`
+ * from baseline_fin.json, or "N/A" if that file did not load.
+ *
+ * Used by: App.tsx.
+ */
 import { BookOpen, BarChart2, TrendingUp, GitCompare, Layers, Library } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useScenarioStore, type PageId } from '@/store/scenarioStore';
@@ -5,13 +27,18 @@ import { useDataStore } from '@/store/dataStore';
 import { FIELD_INFO } from '@/constants';
 
 interface NavItem {
+  /** Page id written to `activeTab` in the scenario store. */
   id: PageId;
   label: string;
   icon: React.ReactNode;
+  /** Small second line under the label. */
   desc: string;
+  /** True when the page needs the sweep JSON files. Drives the yellow dot. */
   requiresScenarioData: boolean;
 }
 
+// Order here is the order on screen. To add a page, add a PageId in
+// store/scenarioStore.ts, an entry here, and a case in App.tsx.
 const navItems: NavItem[] = [
   { id: 'introduction', label: 'Overview', icon: <BookOpen size={16} />, desc: 'Model scope and structure', requiresScenarioData: false },
   { id: 'baseline', label: 'Baseline & Scenarios', icon: <BarChart2 size={16} />, desc: 'Explore farm conditions', requiresScenarioData: false },
@@ -25,6 +52,7 @@ export function Sidebar() {
   const { activeTab, setActiveTab } = useScenarioStore();
   const { baseline, wildlife, irrigation, wildlifePrevalence, irrigationPrevalence, bothPrevalence } =
     useDataStore();
+  // True only when all five sweep files loaded. `baseline` is not part of this check.
   const scenarioDataReady = Boolean(
     wildlife && irrigation && wildlifePrevalence && irrigationPrevalence && bothPrevalence,
   );

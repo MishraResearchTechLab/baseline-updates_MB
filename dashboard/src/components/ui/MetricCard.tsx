@@ -1,12 +1,33 @@
+/**
+ * MetricCard
+ *
+ * One KPI tile: an uppercase label, a large value with an optional unit, an
+ * optional "+x.x% vs. baseline" line, and an optional explanation line.
+ * BaselinePage uses two of these for the harvest KPIs (median onion-surface
+ * CFU per onion, and percent of onions at or above 10 CFU).
+ *
+ * The caller formats `value` as a string (e.g. `toFixed(3)`); this component
+ * does no number formatting of its own except for `changePct`.
+ * `label` and `subtext` get "E. coli" italicized automatically.
+ *
+ * Used by: BaselinePage, SensitivityPage, ComparisonPage, ScenarioComparisonPage.
+ */
 import { withItalicEColi } from '@/lib/eColi';
 import { cn } from '@/lib/utils';
 
 interface MetricCardProps {
   label: string;
+  /** Already formatted number, shown large. */
   value: string;
+  /** Small text after the value, e.g. "CFU/onion" or "%". */
   unit?: string;
+  /** One line of explanation under the value. */
   subtext?: string;
-  changePct?: number; // positive = worse (red), negative = better (green)
+  /**
+   * Percent change versus baseline. Positive is drawn red (more contamination,
+   * worse), zero or negative green. Omit it to hide the line.
+   */
+  changePct?: number;
   className?: string;
 }
 

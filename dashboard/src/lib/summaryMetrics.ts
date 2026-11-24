@@ -1,9 +1,30 @@
+/**
+ * The two harvest KPIs on the Baseline page and on each Scenario Comparison card:
+ * median onion-surface CFU per onion, and the percent of onions at or above
+ * PREVALENCE_LOD (10 CFU).
+ *
+ * Each getter uses the value MATLAB wrote into `summary` when it is there. Older
+ * exports lack it, so the getter rebuilds the number from histograms.combinedLog10:
+ * counts of positive harvest onion-surface CFU, binned by log10, across all plants and
+ * iterations. Plants not in the histogram are treated as 0 CFU.
+ *
+ * scripts/patch-median-onion-json.mjs has its own copy of medianOnionCFUFromHistogram.
+ * Change both together.
+ *
+ * Used by: pages/BaselinePage.tsx and pages/ScenarioComparisonPage.tsx.
+ */
 import { PREVALENCE_LOD } from '@/constants';
 import type { BaselineData } from '@/types';
 
 type LogHistogram = { counts: number[]; edges: number[] };
 
-/** Median harvest onion-surface CFU/plant from combined positive CFU histogram (MATLAB export). */
+/**
+ * Approximate median harvest onion-surface CFU per plant from the log10 histogram.
+ * n = iterations x plants. Plants missing from the histogram (n minus the bin total)
+ * count as 0 CFU. Each bin stands for its geometric midpoint, sqrt(10^lo * 10^hi). The
+ * result is the mean of the values at positions n/2 and n/2 + 1, so it is only as
+ * precise as the bin width.
+ */
 export function medianOnionCFUFromHistogram(
   summary: BaselineData['summary'],
   histogram: LogHistogram,
@@ -17,6 +38,7 @@ export function medianOnionCFUFromHistogram(
 
   const pos1 = n / 2;
   const pos2 = n / 2 + 1;
+  // Zero-CFU plants sort first, so the running count starts at nZero.
   let cum = nZero;
   let v1: number | null = pos1 <= nZero ? 0 : null;
   let v2: number | null = pos2 <= nZero ? 0 : null;
@@ -34,7 +56,11 @@ export function medianOnionCFUFromHistogram(
   return (v1 + v2) / 2;
 }
 
-/** Share of plants with harvest onion-surface CFU >= lod (matches MATLAB >= LOD). */
+/**
+ * Percent (0 to 100) of all plants with harvest onion-surface CFU >= lod. MATLAB uses the
+ * same >= rule. Bins entirely above log10(lod) count in full. The one bin that straddles
+ * log10(lod) counts the share of its log width above the line, which is an estimate.
+ */
 export function prevalenceAtLodFromHistogram(
   summary: BaselineData['summary'],
   histogram: LogHistogram,
@@ -62,7 +88,11 @@ export function prevalenceAtLodFromHistogram(
   return (nAtOrAboveLod / total) * 100;
 }
 
-/** Headline KPI: overall onion-surface prevalence at PREVALENCE_LOD. */
+/**
+ * Prevalence KPI. Uses summary.overallPrevalencePct only when summary.lod equals
+ * PREVALENCE_LOD, since MATLAB may have used a different limit. Otherwise rebuilds from
+ * the histogram, and falls back to the stored value when there is no histogram.
+ */
 export function getOverallPrevalencePct(data: BaselineData): number {
   const lod = PREVALENCE_LOD;
   if (typeof data.summary.overallPrevalencePct === 'number' && data.summary.lod === lod) {
@@ -74,7 +104,11 @@ export function getOverallPrevalencePct(data: BaselineData): number {
   return data.summary.overallPrevalencePct;
 }
 
-/** Headline KPI: median onion-surface CFU per plant at harvest. */
+/**
+ * Median KPI. Uses summary.medianOnionCFU when present. The other two branches both
+ * rebuild from the histogram; the medianSoilCFU check does not change the result.
+ * summary.medianCFU is never read, because older exports stored the soil median there.
+ */
 export function getMedianOnionCFUPerPlant(data: BaselineData): number {
   if (typeof data.summary.medianOnionCFU === 'number') {
     return data.summary.medianOnionCFU;

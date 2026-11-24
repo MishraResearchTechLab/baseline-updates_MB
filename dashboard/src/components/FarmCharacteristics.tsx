@@ -1,3 +1,41 @@
+/**
+ * FarmCharacteristics ("Scenario Explorer" panel on the Baseline page)
+ *
+ * Lets the user pick ONE farm condition to change from the baseline. The
+ * Baseline page then shows the matching pre-computed scenario JSON.
+ *
+ * Layout: a row of category tabs (Soil, Wildlife, Water Source, Irrigation
+ * Practices, Field Curing). Categories with more than one parameter show a
+ * second row of parameter tabs. Below that, one SegmentedControl (a row of
+ * pill buttons) for the active parameter.
+ *
+ * Data flow: a click calls `setFarmCharacteristic(key, value)` in
+ * store/scenarioStore.ts. That function starts from
+ * DEFAULT_FARM_CHARACTERISTICS and writes only the one key, so every other
+ * setting goes back to baseline. BaselinePage then calls
+ * resolveScenarioFilename (lib/scenarioFiles.ts) to turn the config into a
+ * JSON filename. No fetch happens here; all files were loaded at startup.
+ *
+ * Gotchas:
+ * - Switching category or parameter tab also resets the other settings.
+ *   selectCategory/selectParam re-apply the current value of the newly shown
+ *   parameter, which runs the same "reset everything else" logic. So moving
+ *   from Wildlife = deer to the Water tab puts wildlife back to "both".
+ * - The tab state (activeCategory, activeParam) is local React state. It
+ *   resets to Soil when the page unmounts; the store value does not.
+ * - Irrigation amount: the 75% button stores 0.75 but scenarioFiles.ts loads
+ *   S_irrigation_volume_25pct.json, and the 25% button loads
+ *   S_irrigation_volume_75pct.json. See docs/DATA_FILES.md.
+ * - Feral swine is stored as 'pig' and loads baseline_boar.json.
+ * - Water quality values here are 'fda_approved', 'non_fda_approved' and
+ *   'unmanaged'. MATLAB calls the same cases 'fda', 'non_fda', 'unmanaged'.
+ *
+ * Adding an option: add the value to the type in types/index.ts, a button in
+ * the matching SegmentedControl below, and a filename branch in
+ * resolveScenarioFilename plus SCENARIO_JSON_FILES in lib/scenarioFiles.ts.
+ *
+ * Used by: pages/BaselinePage.tsx.
+ */
 import { useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/utils';
@@ -17,6 +55,7 @@ import type {
   WildlifeType,
 } from '@/types';
 
+/** Ids for the parameter tabs. These are UI ids; PARAM_CONFIG_KEY maps them to store keys. */
 type ScenarioParam =
   | 'soil'
   | 'wildlifeType'
@@ -30,6 +69,8 @@ type ScenarioParam =
 
 type ScenarioCategory = 'soil' | 'wildlife' | 'water' | 'irrigationPractices' | 'harvest';
 
+// Category tabs in display order. The first param in each list is the one
+// shown when the category tab is clicked.
 const CATEGORIES: {
   id: ScenarioCategory;
   label: string;
@@ -72,6 +113,7 @@ const CATEGORIES: {
   },
 ];
 
+/** UI parameter id -> field name in FarmCharacteristicsConfig (the scenario store). */
 const PARAM_CONFIG_KEY: Record<ScenarioParam, FarmCharacteristicKey> = {
   soil: 'soilAmendment',
   wildlifeType: 'wildlifeType',
@@ -89,6 +131,12 @@ interface SegmentOption<T extends string | number> {
   label: string;
 }
 
+/**
+ * A question plus a row of pill buttons that act as radio buttons.
+ * `title` is the bold heading, `description` the question text, `note` an
+ * optional italic line (used for the water-quality threshold). The button
+ * whose value equals `value` is drawn filled.
+ */
 function SegmentedControl<T extends string | number>({
   title,
   description,
@@ -145,6 +193,9 @@ export function FarmCharacteristics() {
   const category = CATEGORIES.find((c) => c.id === activeCategory)!;
   const showParamTabs = category.params.length > 1;
 
+  // Switching tabs re-applies the visible parameter's current value. Because
+  // setFarmCharacteristic resets all other keys, this also clears any change
+  // made under a different tab. The screen always matches one scenario file.
   const selectCategory = (next: ScenarioCategory) => {
     const nextCategory = CATEGORIES.find((c) => c.id === next)!;
     const firstParam = nextCategory.params[0].id;
@@ -295,6 +346,7 @@ export function FarmCharacteristics() {
           />
         )}
 
+        {/* 0.75 and 0.25 load each other's files (see header note and lib/scenarioFiles.ts). */}
         {activeParam === 'irrigationVolume' && (
           <SegmentedControl<IrrigationVolumeFactor>
             title="Irrigation Adjustment for Rainfall"

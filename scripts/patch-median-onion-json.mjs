@@ -1,10 +1,32 @@
 /**
  * Patch baseline/scenario JSON exports with medianSoilCFU + medianOnionCFU.
- * Does not alter model outputs — only adds explicit summary fields and updates medianCFU KPI.
+ * Does not alter model outputs. It only adds explicit summary fields and updates the medianCFU KPI.
+ *
+ * Why it exists: older exports had only summary.medianCFU, which held a soil
+ * median. The dashboard's headline KPI is the onion-surface median. This
+ * script estimates that median from histograms.combinedLog10 and writes:
+ *   summary.medianSoilCFU  = the old medianCFU (kept, only if not set yet)
+ *   summary.medianOnionCFU = median rebuilt from the histogram
+ *   summary.medianCFU      = medianOnionCFU (overwritten)
+ *
+ * Run from anywhere with Node 20.11+ (uses import.meta.dirname):
+ *   node scripts/patch-median-onion-json.mjs
+ * It rewrites every .json in dashboard/public/data, dashboard/dist/data and
+ * "export (2)" in place, re-formatted with 2-space indentation. Files without
+ * summary or histograms.combinedLog10 are skipped. It does not descend into
+ * subfolders such as public/data/export_fin_Sensitivity/.
+ *
+ * New exports from Updated_Baseline.m already include medianOnionCFU, so this
+ * is only needed for old files. The browser has the same fallback in
+ * dashboard/src/lib/summaryMetrics.ts.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Median of all plant-iteration values, rebuilt from a log10 histogram.
+// Plants with 0 CFU are not in the histogram, so they are counted as
+// n - sum(counts) and placed first. Each bin's value is its geometric
+// midpoint, sqrt(10^lo * 10^hi). The two middle positions are averaged.
 function medianOnionCFUFromHistogram(summary, histogram) {
   const { counts, edges } = histogram;
   const n = summary.iterations * summary.totalPlants;

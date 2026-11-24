@@ -1,3 +1,30 @@
+/**
+ * SensitivityPage: the "Sensitivity Analysis" sidebar tab (page id `sensitivity`).
+ *
+ * Shows one sweep at one level, next to the reference level of the same sweep.
+ * The five sweeps (wildlife intensity, irrigation intensity, wildlife prevalence,
+ * irrigation prevalence, combined prevalence) are defined in lib/sensitivitySweeps.ts.
+ *
+ * Reads from useDataStore: wildlife, irrigation, wildlifePrevalence,
+ * irrigationPrevalence, bothPrevalence. These are the five sweep JSON files loaded at
+ * startup (wildlife_intensity.json and the others; see docs/DATA_FILES.md). From the
+ * chosen file it uses labels, daily.p50[level], thresholdByMonth.meanPct[level], and
+ * harvestDay.median[level].
+ *
+ * Local state: `sweepId` (which sweep button is active) and `levelIdx` (slider
+ * position). This state is not saved in any store, so leaving the tab resets it.
+ *
+ * Things to know:
+ *   - The reference level is the label "100%". Intensity sweeps (20% to 200%) have it at
+ *     index 4. Prevalence sweeps (0% to 100%) have it at the last index, 5.
+ *   - "Median soil CFU on harvest day" is harvestDay.median: a soil value. It is not the
+ *     onion-surface KPI shown on the Baseline page.
+ *   - A sweep whose file did not load has a disabled button. If every file is missing,
+ *     the page shows only a "not available" card.
+ *   - Missing rows are drawn as zeros (dailyRow, monthThreshRow), and the insight box says
+ *     the harvest bars were not in the JSON when thresholdByMonth is absent.
+ * See docs/USER_GUIDE.md, section "Sensitivity".
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { HarvestBarChart } from '@/components/charts/HarvestBarChart';
 import { YearRoundLineChart } from '@/components/charts/YearRoundLineChart';
@@ -24,14 +51,20 @@ export function SensitivityPage() {
   const irrigationPrevalence = useDataStore((s) => s.irrigationPrevalence);
   const bothPrevalence = useDataStore((s) => s.bothPrevalence);
 
+  // Opens on wildlife intensity at index 4 (100%). The effect below moves the slider to the
+  // reference level of whichever sweep is picked, including on first render.
+  // If no wildlife intensity file loaded (neither copy), `sweep` is null on first render: the sweep buttons
+  // show, but no charts appear until the user picks a sweep that did load.
   const [sweepId, setSweepId] = useState<SweepId>('wildlife_intensity');
   const [levelIdx, setLevelIdx] = useState(4);
 
+  // Bundle the five store slices so buildSweep can pick one by id.
   const sources = useMemo<SweepSources>(
     () => ({ wildlife, irrigation, wildlifePrevalence, irrigationPrevalence, bothPrevalence }),
     [wildlife, irrigation, wildlifePrevalence, irrigationPrevalence, bothPrevalence],
   );
 
+  // The selected sweep as { labels, dailyP50, thresholdByMonth, harvestMedian }, or null if its file is missing.
   const sweep = useMemo(() => buildSweep(sweepId, sources), [sweepId, sources]);
 
   useEffect(() => {
@@ -64,6 +97,12 @@ export function SensitivityPage() {
     );
   }
 
+  // Derived values for the current sweep and slider position.
+  // safeIdx clamps the slider to the label range, since sweeps have 10 or 6 levels.
+  // The selected line color comes from the sweep's ramp in constants/index.ts (green for
+  // wildlife, blue for irrigation, red for combined). The index is capped at the ramp length.
+  // The reference line is always dark gray and dashed, and is drawn only when the slider
+  // is away from the reference level.
   const labels = sweep?.labels ?? [];
   const safeIdx = Math.min(Math.max(levelIdx, 0), Math.max(labels.length - 1, 0));
   const selectedLabel = labels[safeIdx] ?? '—';
@@ -115,6 +154,7 @@ export function SensitivityPage() {
             <p className="mb-2 text-base font-semibold text-uga-black">Sensitivity sweep</p>
             <div className="flex flex-wrap gap-2">
               {SWEEPS.map((item) => {
+                // A sweep button is disabled when its JSON file did not load.
                 const available = Boolean(buildSweep(item.id, sources));
                 return (
                   <button
@@ -162,6 +202,8 @@ export function SensitivityPage() {
               />
               <div className="relative mt-1 h-7 text-sm text-uga-dark-gray">
                 {labels.map((label, i) => {
+                  // Clickable tick labels under the slider. The 18px term lines each label up with
+                  // the center of the 18px slider thumb at that position.
                   const ratio = labels.length <= 1 ? 0 : i / (labels.length - 1);
                   return (
                     <button

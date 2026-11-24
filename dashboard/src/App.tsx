@@ -1,3 +1,18 @@
+/**
+ * Root component of the dashboard. Imported by main.tsx.
+ *
+ * On mount it calls loadData() from store/dataStore.ts, which fetches every JSON
+ * file the app uses from public/data/ (full list in docs/HOW_DATA_MOVES.md).
+ *   - While the requests run, it shows LoadingScreen.
+ *   - If baseline_fin.json is missing or is not valid JSON, it shows ErrorScreen
+ *     and no page mounts. Other missing files do not block startup; the page that
+ *     needs one shows its own empty state.
+ *   - Otherwise it draws the fixed Header, the Sidebar, and one page chosen by
+ *     activeTab in store/scenarioStore.ts.
+ *
+ * There is no router. The URL never changes, and a browser refresh goes back to
+ * the Overview page ('introduction').
+ */
 import { useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -37,19 +52,24 @@ function App() {
   const { baseline, loading, error, loadData } = useDataStore();
   const { activeTab } = useScenarioStore();
 
+  // loadData is a stable Zustand action, so this runs once per mount. In `npm run dev`,
+  // React StrictMode mounts twice, so the browser shows each request twice there.
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   if (loading) return <LoadingScreen />;
+  // loadData sets `error` whenever baseline_fin.json is missing, so !baseline is a backstop.
   if (error || !baseline) return <ErrorScreen message={error ?? 'Unknown error'} />;
 
   return (
     <div className="min-h-screen bg-uga-light-gray">
       <Header />
       <Sidebar />
+      {/* pt-16 clears the fixed header (h-16); pl-64 clears the fixed sidebar (w-64). */}
       <main className="min-h-screen pt-16 pl-64">
         <div className="p-6">
+          {/* activeTab values are the PageId union in store/scenarioStore.ts. Sidebar sets it. */}
           {activeTab === 'introduction' && <IntroductionPage />}
           {activeTab === 'baseline' && <BaselinePage />}
           {activeTab === 'sensitivity' && <SensitivityPage />}

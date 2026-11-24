@@ -1,7 +1,20 @@
+/*
+ * Global stylesheet, imported once by main.tsx.
+ *
+ * @import "tailwindcss" loads Tailwind v4 through the @tailwindcss/vite plugin
+ * (see vite.config.ts). Each --color-<name> in the @theme block becomes a set of
+ * utility classes, such as bg-uga-red, text-uga-dark-gray, and
+ * border-uga-card-border. Components use those classes instead of hex values.
+ *
+ * The root font size is 20px, not the browser default of 16px. Every rem-based
+ * Tailwind size (text-base, p-6, h-16, w-64, and so on) is therefore 25% larger
+ * than the value printed in the Tailwind docs.
+ */
+
 @import "tailwindcss";
 
 @theme {
-  /* UGA color theme — use these tokens throughout, no deviations */
+  /* UGA color theme. Use these tokens in components instead of raw hex values. */
   --color-uga-red: #ba0c2f;
   --color-uga-black: #000000;
   --color-uga-white: #ffffff;
@@ -18,7 +31,8 @@
   --color-uga-warning: #f57c00;
   --color-uga-danger: #c62828;
 
-  /* threshold bar colors — consistent across all charts */
+  /* Threshold colors. Same hex values as THRESHOLD_COLORS in src/constants/index.ts.
+     The Recharts charts read the constants; no class uses these tokens right now. */
   --color-thresh-gt1: #388e3c;
   --color-thresh-gt5: #1976d2;
   --color-thresh-gt10: #f57c00;
@@ -34,7 +48,7 @@ body,
 }
 
 html {
-  /* Base rem size — scales all Tailwind text-* utilities dashboard-wide */
+  /* Base rem size. Every rem-based Tailwind text and spacing utility scales from this. */
   font-size: 20px;
 }
 

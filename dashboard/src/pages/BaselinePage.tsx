@@ -1,3 +1,34 @@
+/**
+ * BaselinePage: the "Baseline & Scenarios" sidebar tab (page id `baseline`).
+ *
+ * Shows one farm scenario at a time. The FarmCharacteristics panel at the top writes
+ * the selection into useScenarioStore().farmCharacteristics. This page turns that
+ * selection into a filename with resolveScenarioFilename (lib/scenarioFiles.ts) and
+ * reads the matching JSON from useDataStore().scenarioCache. Nothing is fetched here;
+ * every scenario file was loaded once at startup by loadData().
+ *
+ * What it renders from the selected BaselineData JSON:
+ *   - Two KPI cards. Median onion-surface CFU per onion (getMedianOnionCFUPerPlant,
+ *     summary.medianOnionCFU or the combinedLog10 histogram) and percent of onions at
+ *     or above PREVALENCE_LOD = 10 CFU (getOverallPrevalencePct).
+ *   - Source split donut from sourceContribution (irrigation, wildlife, carryover).
+ *   - Year-round soil line from daily.p50 (365 values, day 1 = July 1).
+ *   - Harvest bars from thresholdByMonth.meanPct (January to May, four thresholds).
+ *   - A takeaway list, including the peak harvest month from thresholdByMonth.mean.
+ *
+ * Local state: none. The page re-renders when the scenario store changes.
+ *
+ * Things to know:
+ *   - The takeaway text always calls irrigation the "Main source" and wildlife the
+ *     "Secondary source". Only the percentages come from the file; the page does not
+ *     compare them to pick the order.
+ *   - If sourceContribution is missing (older exports), the donut and the first two
+ *     takeaways are replaced by a "Re-export" note and the remaining item is numbered 1.
+ *   - "Multiple farm characteristics differ" appears only when more than one control
+ *     differs from the defaults. The store resets the others on every click, so a user
+ *     cannot normally reach that state.
+ * See docs/USER_GUIDE.md, section "Baseline and scenarios".
+ */
 import { FarmCharacteristics } from '@/components/FarmCharacteristics';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { HarvestBarChart } from '@/components/charts/HarvestBarChart';
@@ -11,6 +42,7 @@ import { useDataStore } from '@/store/dataStore';
 import { isFarmCharacteristicsDefault, useScenarioStore } from '@/store/scenarioStore';
 import type { BaselineData } from '@/types';
 
+// Short month names from HARVEST_MONTH_NAMES mapped to the full names used in the takeaway text.
 const HARVEST_MONTH_FULL: Record<string, string> = {
   Jan: 'January',
   Feb: 'February',
@@ -19,6 +51,12 @@ const HARVEST_MONTH_FULL: Record<string, string> = {
   May: 'May',
 };
 
+/**
+ * Returns the harvest month (Jan to May) with the highest mean number of plants above a
+ * threshold. thresholdByMonth.mean is indexed [month][threshold], with month 0 = July,
+ * so HARVEST_INDICES (6 to 10) picks January to May. Threshold index 0 is "> 1 CFU".
+ * A missing value counts as 0. Ties keep the earlier month.
+ */
 function peakRiskMonth(baseline: BaselineData, thresholdIdx = 0): string {
   let best = HARVEST_MONTH_NAMES[0];
   let bestVal = -Infinity;
@@ -35,11 +73,16 @@ function peakRiskMonth(baseline: BaselineData, thresholdIdx = 0): string {
 export function BaselinePage() {
   const farmCharacteristics = useScenarioStore((s) => s.farmCharacteristics);
   const getScenarioData = useDataStore((s) => s.getScenarioData);
+  // Cache lookup: the selection is turned into a filename, then the parsed JSON for that file.
+  // Null if no file matches the selection or the file failed to load.
   const scenarioData = getScenarioData(farmCharacteristics);
   const isBaseline = isFarmCharacteristicsDefault(farmCharacteristics);
   const hasResults = scenarioData !== null;
+  // resolveScenarioFilename returns null when two or more settings differ from the defaults,
+  // or when a single changed value has no mapped file. Both cases show the first message below.
   const missingFilename = resolveScenarioFilename(farmCharacteristics) === null && !isBaseline;
 
+  // No data for this selection: keep the controls visible so the user can pick something else.
   if (!hasResults) {
     return (
       <div className="space-y-6">
@@ -64,6 +107,7 @@ export function BaselinePage() {
   const medianOnionCFU = getMedianOnionCFUPerPlant(scenarioData);
   const overallPrevalencePct = getOverallPrevalencePct(scenarioData);
   const peakMonth = peakRiskMonth(scenarioData);
+  // sourceContribution is optional in the JSON type; older exports do not have it.
   const hasSourceContribution = sourceContribution !== undefined;
 
   return (
@@ -142,6 +186,7 @@ export function BaselinePage() {
           <h3 className="text-lg font-semibold text-uga-red">Key Takeaways</h3>
         </div>
         <ol className="mt-3 space-y-2">
+          {/* Fixed wording: irrigation is always labeled main and wildlife secondary, whatever the percentages are. */}
           {hasSourceContribution && (
             <>
               <li className="flex items-start gap-2.5 text-lg leading-relaxed text-uga-dark-gray">

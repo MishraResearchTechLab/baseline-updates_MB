@@ -1,3 +1,16 @@
+/**
+ * AwaitingDataPage: a placeholder page for results that have not been exported yet.
+ *
+ * Not mounted. App.tsx does not import it and no sidebar tab opens it. It is kept
+ * so a future page can show it while its JSON is missing.
+ *
+ * Renders the page title and description it is given, a yellow "Waiting on simulation
+ * output" card, and the list of filenames passed in `requiredFiles`. The card text tells
+ * the reader to run new_scenario/Scenario_Updated.m and copy the output into
+ * dashboard/public/data/.
+ *
+ * Reads no store and keeps no state. Everything comes from props.
+ */
 import { Card, CardContent } from '@/components/ui/Card';
 
 interface AwaitingDataPageProps {

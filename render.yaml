@@ -1,3 +1,8 @@
+# Render blueprint. One free Docker web service named baseline-updates.
+# Render builds ./Dockerfile from the repo root and routes traffic to PORT.
+# The same dashboard is also published to GitHub Pages by
+# .github/workflows/deploy-pages.yml; the two hosts use different base paths
+# (/ here, /baseline-updates/ on Pages).
 services:
   # Preferred: Docker builds the Vite app then serves with gunicorn.
   - type: web

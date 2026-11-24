@@ -1,7 +1,27 @@
-// Shared data-shape contracts for the QMRA dashboard.
-// These mirror exactly what Updated_Baseline.m / Scenario_Updated.m write to
-// export/*.json via jsonencode — see "SECTION: EXPORT TO JSON" in each file.
+// Shared data shapes for the dashboard.
+//
+// The JSON interfaces mirror the structs that MATLAB passes to jsonencode:
+//   Updated_Baseline.m, "SECTION 9: EXPORT TO JSON" (single-scenario files), and
+//   new_scenario/Scenario_Updated.m, "SECTION 15: EXPORT TO JSON" (scenarios.json and
+//   the five sweep files).
+// Property names must match the MATLAB struct field names exactly. The fetched JSON is
+// cast to these types with no runtime check (tryFetchJson in store/dataStore.ts), so a
+// renamed field in MATLAB shows up as `undefined` in a chart, not as a compile error.
+//
+// Properties marked `?` are missing from older exports; code that reads them checks
+// first. The JSON can also carry fields that are not declared here (for example
+// irrigationSchedule and pondWellBlend). TypeScript ignores them.
+//
+// The farm-characteristics types at the bottom are dashboard-only. They describe the
+// scenario explorer controls; lib/scenarioFiles.ts turns a selection into a filename.
+//
+// Which chart reads which field: docs/DATA_FILES.md.
 
+/**
+ * Seven percentile series across Monte Carlo iterations (min, 5th, 25th, 50th, 75th,
+ * 95th, max). Daily bands have 365 values (index 0 = July 1). Monthly bands have 12
+ * (index 0 = July).
+ */
 export interface PercentileBand {
   min: number[];
   p05: number[];
@@ -12,6 +32,7 @@ export interface PercentileBand {
   max: number[];
 }
 
+/** Plants above each harvest threshold, grouped by the month the harvest fell in. */
 export interface ThresholdByMonth {
   thresholds: number[]; // [1, 5, 10, 20]
   months: string[]; // Jul-start order, length 12
@@ -47,7 +68,8 @@ export interface WaterQualitySettings {
   note?: string;
 }
 
-// --- baseline_fin.json (produced by Updated_Baseline.m) ---
+// --- Single-scenario files (Updated_Baseline.m) ---
+// baseline_fin.json and every other name in SCENARIO_JSON_FILES (lib/scenarioFiles.ts).
 export interface BaselineData {
   parameter: 'baseline';
   daily: PercentileBand;
@@ -93,7 +115,7 @@ export interface BaselineData {
     k: number[];
     mpn0: number[];
     mpn14: number[];
-    /** Legacy: curing length undercut→harvest (same as curingDays). */
+    /** Legacy name: curing length from undercutting to harvest (same as curingDays). */
     irrStopDay: number;
     curingDays?: number;
     irrStopBeforeUndercutDays?: number;
@@ -164,7 +186,8 @@ export interface BaselineData {
   };
 }
 
-// --- scenarios.json (produced by Scenario_Updated.m, Section 12) ---
+// --- scenarios.json (Scenario_Updated.m, Section 12) ---
+// Fetched and stored as `scenarios` in store/dataStore.ts. No page reads it today.
 export interface WildlifeSpeciesSummary {
   meanBoth: number;
   meanDeerOnly: number;
@@ -231,7 +254,7 @@ export interface IntensityData {
     max: number[][];
   }; // each [10 levels][12 months]
   harvestDay: {
-    median: number[]; // [10 levels]
+    median: number[]; // [10 levels], median soil CFU on the harvest day
     pctChangeFromBaseline: number[]; // [10 levels], vs level index 4 (100%)
   };
   thresholdByMonth: SweepThresholdByMonth;
@@ -258,6 +281,8 @@ export interface PrevalenceData {
   thresholdByMonth?: SweepThresholdByMonth;
 }
 
+// Copies of the same constants in src/constants/index.ts. Nothing imports these copies;
+// the components import from '@/constants'. If you change a value, change it there.
 export const HARVEST_INDICES = [6, 7, 8, 9, 10]; // Jan, Feb, Mar, Apr, May in Jul-start order
 export const HARVEST_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May'];
 export const MONTH_LABELS = [
@@ -268,20 +293,31 @@ export const THRESHOLD_LABELS = ['> 1 CFU', '> 5 CFU', '> 10 CFU', '> 20 CFU'];
 export const THRESHOLD_KEYS = ['gt1', 'gt5', 'gt10', 'gt20'] as const;
 
 // --- Farm characteristics (dashboard scenario configuration; not a MATLAB export) ---
+// Each union lists the values the scenario explorer offers. A value only shows data if
+// resolveScenarioFilename (lib/scenarioFiles.ts) maps it to a file that loaded.
 export type SoilAmendment = 'none' | 'heat_treated_poultry_pellet' | 'poultry_litter';
+/** 'pig' is the dashboard value for feral swine. MATLAB's wildlife_type calls it 'boar' (baseline_boar.json). */
 export type WildlifeType = 'deer' | 'pig' | 'both';
 /** Random plant locations receiving each pooping event (MATLAB feces_deposit_locations). */
 export type FecesDepositLocations = 1 | 9;
 export type WildlifeFrequencyDays = 1 | 3 | 7;
 /** Days irrigation stops before undercutting (MATLAB irr_stop_before_undercut). */
 export type IrrigationStopDays = 0 | 7 | 10;
-/** Fraction of baseline irrigation depth across all stages (MATLAB irrigation_volume_factor). */
+/**
+ * Fraction of baseline irrigation depth across all stages (MATLAB irrigation_volume_factor).
+ * lib/scenarioFiles.ts maps 0.75 and 0.25 to each other's files; see docs/DATA_FILES.md.
+ */
 export type IrrigationVolumeFactor = 1 | 0.75 | 0.5 | 0.25;
+/**
+ * Irrigation water quality. MATLAB water_quality_scenario values: fda_approved = 'fda',
+ * non_fda_approved = 'non_fda', unmanaged = 'unmanaged'.
+ */
 export type RegulatoryStandard = 'fda_approved' | 'non_fda_approved' | 'unmanaged';
-/** Days undercutting → harvest (MATLAB curing_days; baseline = 7). */
+/** Days from undercutting to harvest (MATLAB curing_days; baseline = 7). */
 export type CuringDays = 0 | 3 | 7 | 14;
 /** Rainfall-driven irrigation CFU gain (MATLAB use_rainfall_cfu_gain). */
 export type RainfallRunoff = 'with_runoff' | 'no_runoff';
+/** Which wildlife control was changed last, or null. Set by applySingleParameterScenario; no component reads it. */
 export type ActiveWildlifeParameter = 'wildlifeType' | 'fecesDepositLocations' | 'wildlifeFrequencyDays' | null;
 
 export interface FarmCharacteristicsConfig {

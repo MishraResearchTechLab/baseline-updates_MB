@@ -1,7 +1,23 @@
+/**
+ * IntroductionPage: the "Overview" sidebar tab (page id `introduction`). This is the
+ * page a visitor sees first, and after every refresh, because the active tab is not
+ * stored in the URL.
+ *
+ * Renders static text only: what the model covers, a scope grid, a note that generic
+ * E. coli is an indicator organism and not a pathogen measurement, two figures, and the
+ * limitations statement. It shows no simulation numbers.
+ *
+ * Reads no store and keeps no state. The only files it loads are the two images in
+ * dashboard/public/img/ listed in INTRO_IMAGES. The other two images in that folder
+ * (vidalia-onion-fields.jpeg, gemini-onion-fields.jpeg) are not used here.
+ * See docs/USER_GUIDE.md, section "Overview".
+ */
 import { Card, CardContent } from '@/components/ui/Card';
 import { withItalicEColi } from '@/lib/eColi';
 import { withBase } from '@/lib/publicUrl';
 
+// One tile per entry in the "Model Scope" grid. Values that contain "E. coli" are
+// italicized by withItalicEColi when rendered.
 const SCOPE_ITEMS = [
   { label: 'Crop', value: 'Onion' },
   { label: 'Production stage', value: 'Preharvest' },
@@ -11,6 +27,8 @@ const SCOPE_ITEMS = [
   { label: 'Primary outputs', value: 'Soil contamination and onion surface contamination at harvest' },
 ] as const;
 
+// withBase adds the deploy prefix (/baseline-updates/ on GitHub Pages, / elsewhere).
+// The filenames contain spaces; the browser encodes them when it requests the image.
 const INTRO_IMAGES = [
   {
     src: withBase('img/Model Field Structure.png'),

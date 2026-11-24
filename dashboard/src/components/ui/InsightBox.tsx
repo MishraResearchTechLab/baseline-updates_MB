@@ -1,3 +1,13 @@
+/**
+ * InsightBox
+ *
+ * A callout box with a thick red left border and a light red background,
+ * used for the plain-language takeaway text under charts. It wraps whatever
+ * children it is given. Unlike CardTitle and MetricCard, it does not
+ * italicize "E. coli" by itself; wrap the text with withItalicEColi if needed.
+ *
+ * Used by: SensitivityPage, ComparisonPage, ScenarioComparisonPage.
+ */
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 

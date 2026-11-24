@@ -1,3 +1,28 @@
+/**
+ * ComparisonPage: the "Sensitivity Analysis Comparison" sidebar tab (page id `comparison`).
+ *
+ * Puts up to four sweep-and-level pairs side by side. Each pair is a "slot" (a card with a
+ * sweep dropdown and a level dropdown). All slots share one year-round soil chart, and each
+ * slot gets its own harvest-day soil CFU card and harvest bar chart.
+ *
+ * Reads from useDataStore: the five sweep files (wildlife, irrigation, wildlifePrevalence,
+ * irrigationPrevalence, bothPrevalence). From each it uses labels, daily.p50[level],
+ * thresholdByMonth.meanPct[level], and harvestDay.median[level], through buildSweep in
+ * lib/sensitivitySweeps.ts.
+ *
+ * Local state: `slots`, the list of { key, sweepId, levelIdx }. It does not write to the
+ * scenario store, and it resets when the user leaves the tab.
+ *
+ * Things to know:
+ *   - Start-up cards: wildlife intensity, irrigation intensity, wildlife prevalence, and
+ *     irrigation prevalence, each at its 100% level. Any of those whose file did not load is
+ *     skipped. Combined prevalence is not a start-up card but can be picked in a dropdown.
+ *   - At most 4 slots (MAX_SLOTS) and at least 1 (the remove button is disabled on the last one).
+ *   - "Median harvest-day soil CFU" is harvestDay.median, a soil value, not onion surface.
+ *   - Two slots on the same sweep and level get the same color. The second legend label gets
+ *     a " (2)" suffix, because the chart keys its lines by label.
+ * See docs/USER_GUIDE.md, section "Comparisons".
+ */
 import { useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { HarvestBarChart } from '@/components/charts/HarvestBarChart';
@@ -20,6 +45,7 @@ import { useDataStore } from '@/store/dataStore';
 
 const MAX_SLOTS = 4;
 
+// The cards shown when the page opens, in this order. Combined prevalence is left out.
 const DEFAULT_SWEEP_IDS: SweepId[] = [
   'wildlife_intensity',
   'irrigation_intensity',
@@ -27,12 +53,16 @@ const DEFAULT_SWEEP_IDS: SweepId[] = [
   'irrigation_prevalence',
 ];
 
+// One comparison card. `key` is a stable React key ("slot-0" for start-up cards,
+// "slot-<timestamp>" for added ones). `levelIdx` indexes the sweep's labels array.
 interface ComparisonSlot {
   key: string;
   sweepId: SweepId;
   levelIdx: number;
 }
 
+// Reads the store directly (outside React) for the initial useState value. App only renders
+// pages after loadData() finishes, so the sweep files are already in the store at this point.
 function readSources(): SweepSources {
   const state = useDataStore.getState();
   return {
@@ -44,6 +74,8 @@ function readSources(): SweepSources {
   };
 }
 
+// Builds the start-up cards. A sweep whose file is missing is dropped, and each card starts
+// at its reference level ("100%": index 4 for intensity, index 5 for prevalence).
 function createDefaultSlots(sources: SweepSources): ComparisonSlot[] {
   return DEFAULT_SWEEP_IDS.flatMap((sweepId, index) => {
     const sweep = buildSweep(sweepId, sources);
@@ -69,8 +101,13 @@ export function ComparisonPage() {
 
   const [slots, setSlots] = useState<ComparisonSlot[]>(() => createDefaultSlots(readSources()));
 
+  // Sweeps whose file loaded. Only these appear in the dropdowns.
   const availableSweeps = SWEEPS.filter((item) => buildSweep(item.id, sources));
 
+  // One "column" per slot with everything the charts need: clamped level, color, legend label,
+  // the daily median row, and the harvest threshold rows. A slot whose sweep has no data is skipped.
+  // Color: the sweep's ramp from constants/index.ts (green wildlife, blue irrigation, red combined),
+  // indexed by level, so a higher level draws a darker line.
   const columns = useMemo(() => {
     const labelCounts = new Map<string, number>();
     return slots.flatMap((slot) => {
@@ -80,6 +117,8 @@ export function ComparisonPage() {
       const levelLabel = sweep.labels[levelIdx] ?? '—';
       const palette = colorsForSweep(slot.sweepId);
       const color = palette[Math.min(levelIdx, palette.length - 1)] ?? palette[0];
+      // YearRoundLineChart uses each label as its data key, so two equal labels would overwrite
+      // each other. Repeats get " (2)", " (3)", and so on.
       const baseLabel = `${sweep.title} ${levelLabel}`;
       const seen = (labelCounts.get(baseLabel) ?? 0) + 1;
       labelCounts.set(baseLabel, seen);
@@ -108,6 +147,7 @@ export function ComparisonPage() {
     bold: true,
   }));
 
+  // Changing a card's sweep jumps its level back to that sweep's 100% reference.
   function updateSweep(key: string, sweepId: SweepId) {
     const sweep = buildSweep(sweepId, sources);
     if (!sweep) return;
@@ -122,10 +162,13 @@ export function ComparisonPage() {
     setSlots((prev) => prev.map((slot) => (slot.key === key ? { ...slot, levelIdx } : slot)));
   }
 
+  // The last remaining card cannot be removed.
   function removeSlot(key: string) {
     setSlots((prev) => (prev.length <= 1 ? prev : prev.filter((slot) => slot.key !== key)));
   }
 
+  // Adds a card for the first loaded sweep not already on screen. If every loaded sweep is
+  // already used, it adds another copy of the first loaded sweep. Capped at MAX_SLOTS.
   function addSlot() {
     setSlots((prev) => {
       if (prev.length >= MAX_SLOTS) return prev;

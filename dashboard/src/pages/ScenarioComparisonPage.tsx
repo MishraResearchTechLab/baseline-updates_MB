@@ -1,3 +1,30 @@
+/**
+ * ScenarioComparisonPage: the "Scenario Comparison" sidebar tab (page id `scenarioComparison`).
+ *
+ * Puts up to four single-parameter farm scenarios side by side. Each card has a "Scenario
+ * group" dropdown and a "Scenario" dropdown, built from BASELINE_SCENARIOS in
+ * lib/baselineScenarios.ts. All cards share one year-round soil chart, and each card gets its
+ * own onion-surface KPI and harvest bar chart.
+ *
+ * Reads useDataStore().scenarioCache: the same single-scenario JSON files the Baseline page
+ * uses (baseline_fin.json, baseline_deer.json, S_soil amendment_PL.json, and the rest). It
+ * does not read scenarios.json. From each file it uses daily.p50, thresholdByMonth.meanPct,
+ * and the onion-surface median (getMedianOnionCFUPerPlant, the same KPI as the Baseline page).
+ *
+ * Local state: `slots`, the list of { key, scenarioId }. It does not write to the scenario
+ * store, and it resets when the user leaves the tab.
+ *
+ * Things to know:
+ *   - Start-up cards: Baseline, Poultry litter, White-tailed deer, No rainfall runoff. Any whose
+ *     file did not load is skipped. If none of the four loaded, the first two loaded scenarios
+ *     are used.
+ *   - At most 4 cards (MAX_SLOTS), at least 1.
+ *   - Colors go by card position (red, blue, green, orange), so removing a card shifts the
+ *     colors of the cards after it.
+ *   - The "75%" and "25%" irrigation entries load each other's files. See docs/DATA_FILES.md,
+ *     "Irrigation amount: the 25% and 75% files are swapped in the UI".
+ * See docs/USER_GUIDE.md, section "Comparisons".
+ */
 import { useMemo, useState } from 'react';
 import { Layers, Plus, X } from 'lucide-react';
 import { HarvestBarChart } from '@/components/charts/HarvestBarChart';
@@ -17,7 +44,9 @@ import { cn } from '@/lib/utils';
 import { useDataStore } from '@/store/dataStore';
 
 const MAX_SLOTS = 4;
+// Line and dot color for card 1, 2, 3, 4 (UGA red, blue, green, orange).
 const SLOT_COLORS = ['#BA0C2F', '#1565C0', '#2E7D32', '#F57C00'];
+// Scenario ids (from BASELINE_SCENARIOS) shown when the page opens.
 const DEFAULT_SCENARIO_IDS = ['baseline', 'poultry_litter', 'deer', 'no_runoff'];
 
 interface ComparisonSlot {
@@ -28,6 +57,7 @@ interface ComparisonSlot {
 const selectClass =
   'w-full rounded-md border border-uga-card-border bg-white px-2 py-1.5 text-base text-uga-black';
 
+// Menu entries whose JSON file is in the cache. Entries with a missing file never appear in a dropdown.
 function availableScenarios(cache: Record<string, unknown>): BaselineScenarioOption[] {
   return BASELINE_SCENARIOS.filter((item) => cache[item.filename]);
 }
@@ -35,8 +65,11 @@ function availableScenarios(cache: Record<string, unknown>): BaselineScenarioOpt
 export function ScenarioComparisonPage() {
   const scenarioCache = useDataStore((s) => s.scenarioCache);
   const options = useMemo(() => availableScenarios(scenarioCache), [scenarioCache]);
+  // Group dropdown entries: only groups that have at least one loaded scenario.
   const groups = BASELINE_SCENARIO_GROUPS.filter((group) => options.some((item) => item.group === group));
 
+  // Start-up cards. Reads the store directly because App renders pages only after loadData()
+  // finishes, so scenarioCache is already full here.
   const [slots, setSlots] = useState<ComparisonSlot[]>(() => {
     const loaded = availableScenarios(useDataStore.getState().scenarioCache);
     const chosen = DEFAULT_SCENARIO_IDS.map((id) => loaded.find((item) => item.id === id)).filter(
@@ -46,6 +79,9 @@ export function ScenarioComparisonPage() {
     return initial.map((item, index) => ({ key: `slot-${index}`, scenarioId: item.id }));
   });
 
+  // One "column" per card with the chart inputs: color, legend label, daily soil median,
+  // harvest threshold rows, and the onion-surface median. Cards whose file is missing are skipped.
+  // Labels double as chart data keys, so a repeated scenario gets " (2)", " (3)", and so on.
   const columns = useMemo(() => {
     const labelCounts = new Map<string, number>();
     return slots.flatMap((slot, index) => {
@@ -82,6 +118,7 @@ export function ScenarioComparisonPage() {
     return options.filter((item) => item.group === group);
   }
 
+  // Changing the group selects the first loaded scenario in that group.
   function updateGroup(key: string, group: string) {
     const next = scenariosInGroup(group)[0];
     if (!next) return;
@@ -96,6 +133,7 @@ export function ScenarioComparisonPage() {
     setSlots((prev) => (prev.length <= 1 ? prev : prev.filter((slot) => slot.key !== key)));
   }
 
+  // Adds the first loaded scenario not already on screen, or repeats the first one if all are used.
   function addSlot() {
     setSlots((prev) => {
       if (prev.length >= MAX_SLOTS || options.length === 0) return prev;

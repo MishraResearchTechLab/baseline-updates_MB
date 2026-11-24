@@ -3,6 +3,56 @@
 %  ========================================================================
 %  Models E.coli contamination from wildlife fecal + irrigation water
 %  onto a 1-acre Vidalia onion field. All sources -> soil -> onion surface.
+%
+%  WHAT THIS FILE IS FOR
+%  This is the single-scenario model behind the dashboard's Baseline,
+%  Scenario explorer and Scenario Comparison pages. One run = one farm
+%  setting = one JSON file. The dashboard never runs MATLAB; it only reads
+%  the JSON this script writes.
+%
+%  HOW TO RUN
+%  1. In MATLAB, cd to the repository root (pwd must be the repo root,
+%     because the output paths are built from pwd).
+%  2. Change ONE manual switch in Section 1 (search for "% manual:").
+%     Switches: irrigation_volume_factor, irr_stop_before_undercut,
+%     curing_days, soil_transfer_start, soil_transfer_interval,
+%     water_quality_scenario, use_intrusion_schedule, intrusion_interval,
+%     feces_deposit_locations, wildlife_type, use_rainfall_cfu_gain,
+%     use_pond_well_blend.
+%  3. Run the whole script. iterations = 1000 and rng(1) are fixed, so the
+%     same switches give the same numbers.
+%
+%  WHAT IT WRITES
+%  - export/<name>.json (pretty-printed jsonencode of baseline_data)
+%  - dashboard/public/data/<name>.json (same bytes, copied)
+%  - figures/png/*.png and figures/fig/*.fig (Section 10 at the end)
+%  <name> is picked by the naming block near the end of the JSON export
+%  section. Several dashboard names (baseline_fin.json, baseline_feces_9.json,
+%  Wildlife_freq_7.json, the irrigation-stop and soil-amendment files) are
+%  NOT produced by that block, so rename the output by hand. The full table
+%  is in docs/DATA_FILES.md.
+%
+%  SECTION MAP (numbers repeat; the order below is the file order)
+%  1    Field, crop calendar, irrigation, water quality, wildlife switches
+%  2    Wildlife fecal contamination per day
+%  3    Soil build-up: carryover, pre-crop, crop season, post-harvest
+%  3.5  Daily soil CFU tracking (365 days, Jul 1 = day 1)
+%  3.6  Deer-only / boar-only attribution
+%  4    Soil -> onion surface transfer (bulbing or undercut window)
+%  4.5  Daily soil pathway tracking   4.6 Monthly aggregation
+%  4.8  Validation checks             5   Group results by harvest month
+%  6    Results summary printed to the console
+%  7    Figures                       8   Monthly percentiles
+%  8.5  Daily percentile lines        9   Plants over CFU thresholds
+%  10   Curing period (last 28 days)  10B Onion surface, bulbing to harvest
+%  11   Threshold exceedance during curing
+%  9    (second "9") EXPORT TO JSON: builds baseline_data, picks the file
+%       name, writes export/ and copies to dashboard/public/data/
+%  10   (second "10") Save all figures as .fig and .png
+%
+%  Field names in baseline_data match dashboard/src/types/index.ts
+%  (BaselineData). If you rename or remove a field here, update that type
+%  and the pages that read it.
 
 
 clc; clear; rng(1);

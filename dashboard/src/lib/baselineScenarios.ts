@@ -1,4 +1,18 @@
-/** Single-parameter baseline scenarios, labeled the same way as the scenario explorer. */
+/**
+ * Menu of single-setting scenarios for the Scenario Comparison page
+ * (pages/ScenarioComparisonPage.tsx is the only importer).
+ *
+ * Each entry names a JSON file that store/dataStore.ts already loaded into
+ * scenarioCache. The filename must also be in SCENARIO_JSON_FILES
+ * (lib/scenarioFiles.ts), or it is never fetched and the page skips the entry.
+ * Labels follow the scenario explorer wording on the Baseline page.
+ *
+ * volume_75 points at S_irrigation_volume_25pct.json and volume_25 at
+ * S_irrigation_volume_75pct.json. That is the same pairing as scenarioFiles.ts, and
+ * the opposite of the volumeFactor stored inside those files. See docs/DATA_FILES.md.
+ */
+
+/** One menu entry. `group` is the heading it is listed under; `filename` is the scenarioCache key. */
 export interface BaselineScenarioOption {
   id: string;
   group: string;
@@ -143,8 +157,10 @@ export const BASELINE_SCENARIOS: BaselineScenarioOption[] = [
   },
 ];
 
+/** Group headings in first-seen order, used to build the grouped dropdown. */
 export const BASELINE_SCENARIO_GROUPS = [...new Set(BASELINE_SCENARIOS.map((item) => item.group))];
 
+/** Look up a menu entry by id. */
 export function scenarioById(id: string): BaselineScenarioOption | undefined {
   return BASELINE_SCENARIOS.find((item) => item.id === id);
 }

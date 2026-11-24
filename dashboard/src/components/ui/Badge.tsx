@@ -1,3 +1,13 @@
+/**
+ * Badge
+ *
+ * Small rounded pill for short status text, in five color variants:
+ * default (solid UGA red), success, warning, danger, and outline.
+ * Accepts every normal <span> attribute; extra `className` values are merged
+ * last, so they win over the variant classes.
+ *
+ * Not mounted by any page. It is a ready-made UI piece kept for later use.
+ */
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

@@ -4,6 +4,22 @@
 %  ========================================================================
 %  Models E.coli contamination from wildlife fecal + irrigation water
 %  onto a 1-acre Vidalia onion field. Jul-Jun fiscal year.
+%
+%  STATUS: OLDER VERSION, KEPT FOR REFERENCE
+%  Updated_Baseline.m replaced this script for dashboard work. Differences
+%  that matter:
+%  - This file still has a direct irrigation -> onion route (Sections 4.3
+%    and 4.4). Updated_Baseline.m sends every source through soil first.
+%  - It has fewer manual switches (no wildlife_type, water-quality
+%    scenario, rainfall toggle or pond/well blend).
+%  - It writes only export/baseline.json (under pwd) and does not copy
+%    anything into dashboard/public/data/.
+%  Do not replace dashboard JSON with output from this script; the field
+%  set differs from what dashboard/src/types/index.ts expects.
+%
+%  WHAT IT WRITES
+%  - export/baseline.json (Section "9: EXPORT TO JSON")
+%  - figures/png/*.png and figures/fig/*.fig
 
 
 clc; clear; rng(1);

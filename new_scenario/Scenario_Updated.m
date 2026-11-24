@@ -3,6 +3,37 @@
 %  ========================================================================
 %  Models E.coli contamination from wildlife fecal + irrigation water
 %  onto a 1-acre Vidalia onion field. Jul-Jun fiscal year.
+%
+%  WHAT THIS FILE IS FOR
+%  This script produces the multi-level files behind the dashboard's
+%  Sensitivity Analysis and Sensitivity Analysis Comparison pages. It
+%  repeats the field and soil model from Updated_Baseline.m (Sections 1 to
+%  3.5) and then loops over source levels.
+%
+%  HOW TO RUN
+%  Run it in MATLAB. Outputs go under pwd, so the folder you start in
+%  decides where the files land (starting in new_scenario/ writes to
+%  new_scenario/export/, not the repo-root export/).
+%
+%  WHAT IT WRITES (Section 15, into fullfile(pwd, 'export'))
+%  - scenarios.json            Section 12: irrigation only, wildlife only,
+%                              both, plus deer/boar daily bands
+%  - wildlife_intensity.json   Section 13: wildlife load 20%..200%, 10 levels
+%  - irrigation_intensity.json Section 13: irrigation CFU 20%..200%
+%  - wildlife_prevalence.json  Section 14: 0%..100% in steps of 20, 6 levels
+%  - irrigation_prevalence.json
+%  - both_prevalence.json
+%  With use_pond_well_blend = true every name gets "_pond_well_50pct"
+%  before ".json". Figures go to figures/png and figures/fig (Section 16).
+%
+%  THIS SCRIPT DOES NOT COPY INTO THE DASHBOARD. Copy the six files into
+%  dashboard/public/data/ yourself. The dashboard looks for the unsuffixed
+%  names first and falls back to
+%  dashboard/public/data/export_fin_Sensitivity/<name>_pond_well_50pct.json.
+%  The dashboard fetches scenarios.json but no page reads it.
+%
+%  JSON shapes match IntensityData, PrevalenceData and ScenariosData in
+%  dashboard/src/types/index.ts. See docs/HOW_DATA_MOVES.md, step 2.
 
 
 clc; clear; rng(1);

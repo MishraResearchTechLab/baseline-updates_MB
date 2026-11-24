@@ -1,37 +1,42 @@
-# Vidalia Onion E. coli QMRA Dashboard
+# Vidalia onion E. coli QMRA dashboard
 
-Interactive decision-support dashboard for the UGA FMRA Lab Vidalia onion
-generic *E. coli* QMRA model. The React frontend reads pre-exported Monte Carlo
-JSON (no live MATLAB or FastAPI server required for viewing results).
+This folder is the UGA FMRA Lab decision-support dashboard for a generic *E. coli* quantitative microbial risk assessment (QMRA) of preharvest Vidalia onion production in the southeastern United States.
 
-## Live URL
+The browser does not run the model. MATLAB runs the Monte Carlo offline and writes JSON. The React app fetches those files from `dashboard/public/data/` and draws the charts. There is no FastAPI server and no request that recomputes a scenario.
 
-https://monishbajaj.github.io/baseline-updates/
+Live site: https://monishbajaj.github.io/baseline-updates/
 
-## Repository
+Repository: https://github.com/MonishBajaj/baseline-updates
 
-https://github.com/MonishBajaj/baseline-updates
+## Read this first
+
+| Document | What it answers |
+| --- | --- |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | What each page does, how to run the app, how to replace results |
+| [docs/HOW_DATA_MOVES.md](docs/HOW_DATA_MOVES.md) | The path from a MATLAB variable to a chart, including every fetch |
+| [docs/DATA_FILES.md](docs/DATA_FILES.md) | Every JSON file, the setting stored inside it, and filename mismatches |
+| [docs/FILE_CATALOG.md](docs/FILE_CATALOG.md) | What each source file is responsible for |
+| [docs/KNOWLEDGE_TRANSFER.md](docs/KNOWLEDGE_TRANSFER.md) | Tech stack per task, how the team works, recipes, open issues |
+| [dashboard/README.md](dashboard/README.md) | Frontend scripts, env vars, and the static-data contract |
+
+`Vidalia-Onion-Project-Guide.zip` in this folder is the whole project in one folder (guides, commented source, MATLAB scripts and dashboard JSON) without `node_modules/`, `dist/` or git history. Send it to someone who needs to understand the project without cloning the repo.
 
 ## Run locally
 
-### Prerequisites
-
-- Node.js LTS and npm
-
-### Static data mode (recommended — same as GitHub Pages)
-
-All pages load simulation exports from `dashboard/public/data/`.
+You need Node.js 20.19+ or 22.12+ (Vite 8 and Oxlint refuse older versions) and npm. Python is only required if you want to serve the production build the way Render does.
 
 ```bash
 cd dashboard
-cp .env.example .env   # optional; defaults already use static JSON
+cp .env.example .env
 npm ci
 npm run dev
 ```
 
 Open http://localhost:5173/
 
-### Production / Pages-style build
+`.env.example` sets `VITE_DATA_MODE=static`. Leave it that way. `VITE_DATA_MODE=api` is not implemented.
+
+A production-shaped build, served by Vite's preview server at the site root:
 
 ```bash
 cd dashboard
@@ -39,30 +44,23 @@ VITE_DATA_MODE=static VITE_BASE_PATH=/ npm run build:static
 npm run preview
 ```
 
-For a GitHub Pages–shaped base path locally:
+GitHub Pages is hosted under `/baseline-updates/`, so a local copy of that build uses a different base path:
 
 ```bash
 VITE_DATA_MODE=static VITE_BASE_PATH=/baseline-updates/ npm run build:static
 npm run preview -- --base /baseline-updates/
 ```
 
-### API mode
+## Where the numbers come from
 
-There is **no FastAPI backend** in this project. Setting `VITE_DATA_MODE=api`
-is not supported; leave `VITE_DATA_MODE=static` (or unset).
+`Updated_Baseline.m` (repo root) is the single-scenario model. Change one switch near the top, run it in MATLAB from the repo root, and it writes one JSON into `export/` and copies that file into `dashboard/public/data/`. The automatic filename is not always the name the dashboard fetches. See [docs/DATA_FILES.md](docs/DATA_FILES.md) before you replace a file.
 
-MATLAB model sources (`Updated_Baseline.m`, `new_scenario/Scenario_Updated.m`)
-are used offline to regenerate JSON; they are not invoked by the dashboard.
+`new_scenario/Scenario_Updated.m` writes the sensitivity and prevalence sweeps (`scenarios.json`, two intensity files, three prevalence files) into `export/` next to the working directory. It does not copy them into `dashboard/public/data/`. Copy those six files yourself.
 
-## Pages
+`default_baseline.m` is an older script. It still has a direct irrigation-to-onion route. `Updated_Baseline.m` sends every source through soil first. The dashboard types match the newer export.
 
-| Page | Static mode |
-| --- | --- |
-| Introduction | Works (bundled images + text) |
-| Baseline & Scenarios | Works for scenarios whose JSON is in `public/data/` |
-| Sensitivity Analysis | Works (uses 2-iteration pond/well test export until full run is copied in) |
-| Comparison | Placeholder only (UI not built yet) |
-| References | Works |
+## Deploy
 
-Missing farm-characteristic JSONs (e.g. irrigation volume 25/50/75%, unmanaged water)
-show “results not available” when selected — that is expected until those exports are added.
+GitHub Actions (`.github/workflows/deploy-pages.yml`) builds the dashboard with `VITE_BASE_PATH=/baseline-updates/` and publishes `dashboard/dist` to GitHub Pages.
+
+Render (`render.yaml`, `Dockerfile`) builds the same static app with `VITE_BASE_PATH=/` and serves `dashboard/dist` with gunicorn, Flask, and WhiteNoise (`app.py`). `build.sh` is the non-Docker equivalent of that build.

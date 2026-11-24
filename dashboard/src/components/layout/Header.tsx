@@ -1,3 +1,16 @@
+/**
+ * Header
+ *
+ * The red bar fixed to the top of every page (64px tall, `h-16`). Left side:
+ * a "UGA" badge and "FMRA Lab / Food Microbiology & Risk Assessment". Center:
+ * the dashboard title, hidden on screens narrower than the `sm` breakpoint.
+ *
+ * Static content. It takes no props and reads no store or JSON.
+ * Because it is `position: fixed`, App.tsx and Sidebar.tsx offset their
+ * content by `top-16` / `pt-16` so nothing slides underneath it.
+ *
+ * Used by: App.tsx.
+ */
 import { withItalicEColi } from '@/lib/eColi';
 
 export function Header() {

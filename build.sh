@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 # Render (or local) build: install Node, build Vite dashboard, install Python deps.
+#
+# This is the non-Docker version of the Dockerfile build. render.yaml uses the
+# Dockerfile, so Render does not call this script today. Use it on a Linux
+# machine or a native (non-Docker) Render service.
+#
+# Steps: install Node 20 if node is missing or older than 18 (needs apt and
+# root), run `npm ci` and `npm run build:static` in dashboard/ with
+# VITE_BASE_PATH=/, check that dist/index.html exists, then pip install
+# requirements.txt. After this, start the server with the Procfile command.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
