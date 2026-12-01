@@ -30,6 +30,20 @@ Three facts explain most of the design:
 2. Results travel as files. MATLAB writes JSON, the JSON is committed to git, and the build copies it into the website. No database, no API, no upload.
 3. The website is static. Any host that can serve files can run it. Two hosts are set up: GitHub Pages and Render.
 
+### 1.1 Where each layer lives
+
+The folders follow the four layers, so "is this frontend or backend?" has a one-word answer for every file.
+
+| Layer | Folder | Language / tool | Runs where | Talks to |
+| --- | --- | --- | --- | --- |
+| 1. Model (the offline "backend") | `model/` | MATLAB | A modeller's desktop, by hand | Writes JSON files to `model/export/` and `dashboard/public/data/` |
+| 2. Data (the contract) | `dashboard/public/data/` | JSON | Committed in git, copied into the site at build time | Read by the frontend with `GET` |
+| 3. Frontend | `dashboard/` | TypeScript, React, Vite | The visitor's browser | Reads layer 2 only |
+| 4. Hosting | `server/` + root files (`Dockerfile`, `render.yaml`, `Procfile`, `runtime.txt`, `.github/`) | Python (Flask, gunicorn), Docker, GitHub Actions | Render and GitHub Pages | Hands the built files to the browser; computes nothing |
+| Tooling | `scripts/`, `docs/` | Node.js, Markdown | Developer machine | One-off JSON repair; these guides |
+
+If someone asks for "the backend": there is no API server. The model is the backend, and it runs in MATLAB before deployment, not per request. `server/app.py` only serves files.
+
 ## 2. Stack by task
 
 | Task | Tool | Version in this repo | Where |
@@ -55,7 +69,7 @@ Three facts explain most of the design:
 | Second host | Render (Docker web service, free plan) | | `render.yaml`, `Dockerfile` |
 | Container | Docker, two stages | node:20-bookworm-slim, python:3.12-slim-bookworm | `Dockerfile` |
 | Static file server | Flask + WhiteNoise under gunicorn | Flask 3.x, WhiteNoise 6.x, gunicorn 22 to 25 | `server/app.py`, `server/requirements.txt` |
-| Code assistants | Cursor agent (all 9 commits carry its co-author trailer); Claude Code wrote the docs and comments | | git history, `docs/` |
+| Python runtime for the server | CPython | 3.12 (Docker image `python:3.12-slim-bookworm`; `runtime.txt` pins 3.12.8) | `server/` |
 
 Installed but never imported: `@radix-ui/react-select`, `@radix-ui/react-tabs`, `@radix-ui/react-tooltip` and `class-variance-authority`. They come from the starter template. You can remove them with `npm uninstall`; the bundle does not include them today because nothing imports them.
 
@@ -71,7 +85,9 @@ There is no test framework (no Vitest, Jest or Playwright) and no `test` script.
 
 ### 3.2 How a run works
 
-The scripts are plain top-to-bottom scripts, not functions. They start with `clc; clear; rng(1);`, so every run with the same switches produces the same numbers. `iterations = 1000`. The field is 1 acre with 58,080 plants, one plant per subplot. The year runs July 1 (day 1) to June 30 (day 365).
+The scripts are plain top-to-bottom scripts, not functions. They start with `clc; clear; rng(1);`, so every run with the same switches produces the same numbers. Right after that, they set `model_dir` (the folder the script is in) and `repo_root`, and every output path is built from those, so the current MATLAB folder does not matter. The one exception is "Run Section": MATLAB cannot report the file's location there, so the script falls back to the current folder and expects it to be the repo root or `model/`.
+
+Outputs of a run: `model/export/<name>.json`, `model/figures/png` and `model/figures/fig`, and the carryover fit `model/june_end_cfu_distribution.mat` (or `scenario_june_end_cfu_distribution.mat`). The next run loads that `.mat` if it exists, so the first run on a fresh clone uses the literature seed and later runs use the self-consistent fit. Delete the `.mat` to go back to the seed. All of these are ignored by git; only the copy in `dashboard/public/data/` is committed. `iterations = 1000`. The field is 1 acre with 58,080 plants, one plant per subplot. The year runs July 1 (day 1) to June 30 (day 365).
 
 Each iteration draws a planting day in November or December and the length of each growth stage. It then steps through the year adding wildlife feces and irrigation water CFU to soil, decaying them, and transferring a fraction from soil to the onion surface from bulbing to harvest. At the end, arrays of iterations × days or iterations × plants are reduced to bands: min, 5th, 25th, 50th, 75th, 95th percentile and max.
 
@@ -90,6 +106,8 @@ Helper functions live at the bottom of `model/Updated_Baseline.m` (line numbers 
 | `transferfn` | Piecewise-linear transfer curve. Its own comment says the main model does not use it. |
 | `rescale_source_pools` | Keeps the irrigation, wildlife and carryover shares consistent after decay |
 | `get_month_index_jul_start` | Day of year to month index, July = 1 |
+
+`model/Scenario_Updated.m` has its own copies of these helpers (it does not call into `Updated_Baseline.m`), minus `rescale_source_pools`, plus `soil_to_onion_harvest`, `summarize_harvest_onion` and `count_harvest_thresholds` for the sweep loops. A fix to a shared helper has to be made in both files.
 
 ### 3.3 How scenarios are produced
 
@@ -186,21 +204,32 @@ Both serve the same build. GitHub Pages needs no server and deploys on every pus
 
 The modelling side owns the MATLAB scripts and decides what each scenario means. The dashboard side owns `dashboard/`, the file mapping, and deployment. The JSON contract in `types/index.ts` is shared; changes to it need both sides.
 
-### 7.2 Git
+### 7.2 Setting up a machine
 
-- One branch, `main`. All 9 commits in the history went straight to `main`, with no pull requests, and every push deploys to Pages.
-- Commit messages are one sentence in the imperative with a closing period, for example "Fix Render deploy by building the Vite dashboard in Docker."
-- Commits were written with the Cursor agent and carry `Co-authored-by: Cursor <cursoragent@cursor.com>`.
+| Layer | What to install | First commands |
+| --- | --- | --- |
+| Model | MATLAB R2021a+ with Statistics and Machine Learning Toolbox | Open `model/Updated_Baseline.m`, press Run |
+| Frontend | Node.js 22 or 24, npm | `cd dashboard && cp .env.example .env && npm ci && npm run dev`, then open http://localhost:5173/ |
+| Hosting (only to mimic Render) | Python 3.12 | Build with `VITE_BASE_PATH=/ npm run build:static` in `dashboard/`, then from the repo root `python -m venv .venv && .venv/bin/pip install -r server/requirements.txt && .venv/bin/gunicorn --chdir server app:app --bind 127.0.0.1:10000` |
+| Docker (optional) | Docker | `docker build -t baseline-updates . && docker run -p 10000:10000 baseline-updates` |
+
+Nobody needs all four. A modeller needs MATLAB only; a dashboard developer needs Node only.
+
+### 7.3 Git
+
+- One branch, `main`. All 11 commits in the history went straight to `main`, with no pull requests, and every push deploys to Pages.
+- Commit messages are a one-sentence imperative subject with a closing period, for example "Fix Render deploy by building the Vite dashboard in Docker." Larger commits add a short body.
 - Result JSON is committed with the code. Leftover dumps in `model/old_exports/` are committed too, but nothing reads them.
+- `Vidalia-Onion-Project-Guide.zip` at the root is a hand-off copy of the repo (`git archive --format=zip --prefix=Vidalia-Onion-Project-Guide/ -o Vidalia-Onion-Project-Guide.zip HEAD`). It is not committed; rebuild it after changes you want to share that way.
 
-### 7.3 Updating results (the most common job)
+### 7.4 Updating results (the most common job)
 
 1. Run `model/Updated_Baseline.m` with one switch changed.
 2. Rename the output if needed so it matches the name in [DATA_FILES.md](DATA_FILES.md).
 3. Start `npm run dev` in `dashboard/` and open the page and button that use the file. Compare the numbers with the MATLAB console summary.
 4. Commit the JSON with a message that says which scenario changed, and push. Pages redeploys in a few minutes.
 
-### 7.4 Adding a new scenario button
+### 7.5 Adding a new scenario button
 
 1. Produce the JSON and put it in `dashboard/public/data/`.
 2. Add the file name to `SCENARIO_JSON_FILES` in `src/lib/scenarioFiles.ts`, and add a branch in `resolveScenarioFilename` for the new value.
@@ -209,11 +238,11 @@ The modelling side owns the MATLAB scripts and decides what each scenario means.
 5. If it should appear on Scenario Comparison, add an entry to `src/lib/baselineScenarios.ts`.
 6. Run `npm run build` and `npm run lint`, check the page, then update the tables in `docs/DATA_FILES.md` and `docs/USER_GUIDE.md`.
 
-### 7.5 Adding or replacing a sweep
+### 7.6 Adding or replacing a sweep
 
 Run `model/Scenario_Updated.m`, copy its six files from `model/export/` into `dashboard/public/data/` without the `_pond_well_50pct` suffix, and refresh. A new kind of sweep also needs an entry in `src/lib/sensitivitySweeps.ts`, a loader slot in `src/store/dataStore.ts`, and file names in `src/lib/sensitivityFiles.ts`.
 
-### 7.6 Checks before you push
+### 7.7 Checks before you push
 
 ```bash
 cd dashboard
@@ -227,7 +256,9 @@ npm run dev     # open the pages your change touches
 | Issue | Where | Suggested action |
 | --- | --- | --- |
 | 75% and 25% irrigation buttons load each other's files; the file contents contradict the labels | `src/lib/scenarioFiles.ts` | Confirm the intended meaning with the modelling lead, then make labels and files agree |
-| `server/build.sh` and the README allowed Node 18; Vite 8 needs 20.19+ | `server/build.sh` | Raise the version check |
+| `server/build.sh` accepts Node 18; Vite 8 needs 20.19+ | `server/build.sh` | Raise the version check (the README is already fixed) |
+| The folder split (2026-11-24) has not been run in MATLAB or built by Render yet | `model/*.m` path block, `Dockerfile` | Run `Updated_Baseline.m` once and confirm the JSON lands in both `model/export/` and `dashboard/public/data/`; watch the first Render deploy after the push |
+| Two copies of the model helpers | `model/Updated_Baseline.m`, `model/Scenario_Updated.m` | Move shared helpers into function files in `model/` so a fix lands once |
 | Docker image uses Node 20, which is end of life | `Dockerfile` | Move to Node 22 or newer |
 | No automated tests | `dashboard/` | At minimum, a test that every name in `SCENARIO_JSON_FILES` exists in `public/data/` |
 | No runtime check of JSON shape | `src/store/dataStore.ts` | Validate required fields at load and show which file is wrong |

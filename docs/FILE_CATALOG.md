@@ -36,7 +36,7 @@ There is no API backend. `server/app.py` hands out the built files and computes 
 | `model/old_exports/export/baseline.json` | An earlier `Updated_Baseline.m` dump. The app does not fetch it. |
 | `model/old_exports/export (2)/*.json` | Earlier baseline, deer, boar and no-runoff dumps. The app does not fetch them. `scripts/patch-median-onion-json.mjs` still patches this folder. |
 | `dashboard/public/img/Model Field Structure.png`, `Onion Production Calendar.png` | The two figures on the Overview page. |
-| `dashboard/public/img/vidalia-onion-fields.jpeg`, `gemini-onion-fields.jpeg` | Photos in the public folder. No page uses them. |
+| `dashboard/public/img/vidalia-onion-fields.jpeg` | A photo in the public folder. No page uses it. |
 | `dashboard/public/favicon.svg`, `icons.svg` | Vite template icons. `index.html` and the components do not link them. |
 
 ## Dashboard entry and global setup

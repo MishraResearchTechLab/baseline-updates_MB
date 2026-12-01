@@ -26,7 +26,7 @@ Text and two images from `dashboard/public/img/`:
 - `Model Field Structure.png`
 - `Onion Production Calendar.png`
 
-`vidalia-onion-fields.jpeg` and `gemini-onion-fields.jpeg` are in the same folder and are not referenced by the page. `dashboard/Img/` is a second copy of images. Git ignores it. The app serves `dashboard/public/img/` only.
+`vidalia-onion-fields.jpeg` is in the same folder and is not referenced by the page. `dashboard/Img/` is a second copy of images. Git ignores it. The app serves `dashboard/public/img/` only.
 
 ### Baseline and scenarios
 

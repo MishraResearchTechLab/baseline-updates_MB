@@ -8,8 +8,8 @@
  * limitations statement. It shows no simulation numbers.
  *
  * Reads no store and keeps no state. The only files it loads are the two images in
- * dashboard/public/img/ listed in INTRO_IMAGES. The other two images in that folder
- * (vidalia-onion-fields.jpeg, gemini-onion-fields.jpeg) are not used here.
+ * dashboard/public/img/ listed in INTRO_IMAGES. The other image in that folder
+ * (vidalia-onion-fields.jpeg) is not used here.
  * See docs/USER_GUIDE.md, section "Overview".
  */
 import { Card, CardContent } from '@/components/ui/Card';
